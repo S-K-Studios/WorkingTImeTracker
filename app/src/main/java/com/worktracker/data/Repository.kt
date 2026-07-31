@@ -11,6 +11,7 @@ class Repository private constructor(
     val records: Flow<List<DayRecord>> = dao.observeAll()
 
     suspend fun getByDay(epochDay: Long): DayRecord? = dao.getByDay(epochDay)
+    suspend fun getAllOnce(): List<DayRecord> = dao.getAllOnce()
     suspend fun getBetween(fromInclusive: Long, toExclusive: Long): List<DayRecord> =
         dao.getBetween(fromInclusive, toExclusive)
 

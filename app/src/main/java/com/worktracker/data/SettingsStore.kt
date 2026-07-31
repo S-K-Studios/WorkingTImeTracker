@@ -7,6 +7,7 @@ import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionScheme
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
+import com.worktracker.notify.ReminderSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,30 @@ class SettingsStore(context: Context) {
 
     private val _schedule = MutableStateFlow(readSchedule())
     val schedule: StateFlow<WeeklySchedule> = _schedule.asStateFlow()
+
+    private val _reminders = MutableStateFlow(readReminders())
+    val reminders: StateFlow<ReminderSettings> = _reminders.asStateFlow()
+
+    // --- Reminder settings ---
+
+    private fun readReminders() = ReminderSettings(
+        dailyConfirm = prefs.getBoolean(K_REM_DAILY, false),
+        weeklyConfirm = prefs.getBoolean(K_REM_WEEKLY, false),
+        leaveReminder = prefs.getBoolean(K_REM_LEAVE, false),
+        reminderHour = prefs.getInt(K_REM_HOUR, 18),
+        weeklyDayIndex = prefs.getInt(K_REM_WEEKDAY, 4)
+    )
+
+    fun updateReminders(r: ReminderSettings) {
+        prefs.edit()
+            .putBoolean(K_REM_DAILY, r.dailyConfirm)
+            .putBoolean(K_REM_WEEKLY, r.weeklyConfirm)
+            .putBoolean(K_REM_LEAVE, r.leaveReminder)
+            .putInt(K_REM_HOUR, r.reminderHour)
+            .putInt(K_REM_WEEKDAY, r.weeklyDayIndex)
+            .apply()
+        _reminders.value = r
+    }
 
     // --- Weekly expected-hours schedule ---
 
@@ -130,6 +155,11 @@ class SettingsStore(context: Context) {
         const val K_LEAVE_DAYS = "leave_days"
         const val K_LEAVE_MONTH = "leave_month"
         const val K_LEAVE_DAY = "leave_day"
+        const val K_REM_DAILY = "rem_daily"
+        const val K_REM_WEEKLY = "rem_weekly"
+        const val K_REM_LEAVE = "rem_leave"
+        const val K_REM_HOUR = "rem_hour"
+        const val K_REM_WEEKDAY = "rem_weekday"
 
         const val K_TY_LABEL = "ty_label"
         const val K_TY_PA = "ty_pa"

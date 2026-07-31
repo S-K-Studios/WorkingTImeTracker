@@ -56,6 +56,21 @@ private fun AppRoot() {
     val vm: AppViewModel = viewModel()
     val tabs = listOf(Dest.Home, Dest.History, Dest.Settings)
 
+    // Ask for notification permission (Android 13+) and make sure reminders are scheduled.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        com.worktracker.notify.ReminderScheduler.apply(context, vm.reminders.value)
+    }
+
     Scaffold(
         bottomBar = {
             val backStack by nav.currentBackStackEntryAsState()

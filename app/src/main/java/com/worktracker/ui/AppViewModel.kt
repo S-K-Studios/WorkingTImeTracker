@@ -23,6 +23,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val paySettings: StateFlow<PaySettings> = repo.settings.paySettings
     val taxConfig: StateFlow<TaxYearConfig> = repo.settings.taxConfig
     val schedule: StateFlow<WeeklySchedule> = repo.settings.schedule
+    val reminders: StateFlow<com.worktracker.notify.ReminderSettings> = repo.settings.reminders
+
+    fun updateReminders(r: com.worktracker.notify.ReminderSettings) {
+        repo.settings.updateReminders(r)
+        com.worktracker.notify.ReminderScheduler.apply(getApplication(), r)
+    }
+
+    fun sendTestNotification() = com.worktracker.notify.NotificationHelper.notify(
+        getApplication(), 1000, "Test reminder", "Notifications are working. You'll get reminders like this."
+    )
 
     suspend fun getDay(epochDay: Long): DayRecord? = repo.getByDay(epochDay)
 

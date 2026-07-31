@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +65,7 @@ fun SettingsScreen(vm: AppViewModel) {
         LeaveSettingsCard(settings, onSave = vm::updatePaySettings)
         PaySettingsCard(settings, onSave = vm::updatePaySettings)
         RateTablesCard(config, onSave = vm::updateTaxConfig, onReset = vm::resetTaxConfig)
+        NotificationsCard(vm)
         BackupCard(vm)
 
         Card {
@@ -108,6 +110,66 @@ private fun ScheduleCard(schedule: WeeklySchedule, onSave: (WeeklySchedule) -> U
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save schedule") }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NotificationsCard(vm: AppViewModel) {
+    val rem by vm.reminders.collectAsStateWithLifecycle()
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Reminders", fontWeight = FontWeight.Bold)
+            Text("On-device reminders only — no internet, no tracking.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+
+            ToggleRow("Daily: confirm today's hours", rem.dailyConfirm) {
+                vm.updateReminders(rem.copy(dailyConfirm = it))
+            }
+            ToggleRow("Weekly: confirm this week's hours", rem.weeklyConfirm) {
+                vm.updateReminders(rem.copy(weeklyConfirm = it))
+            }
+            ToggleRow("Monthly: annual leave balance", rem.leaveReminder) {
+                vm.updateReminders(rem.copy(leaveReminder = it))
+            }
+
+            if (rem.weeklyConfirm) {
+                Text("Weekly reminder day", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WeeklySchedule.DAY_LABELS.forEachIndexed { i, label ->
+                        FilterChip(selected = rem.weeklyDayIndex == i,
+                            onClick = { vm.updateReminders(rem.copy(weeklyDayIndex = i)) },
+                            label = { Text(label) })
+                    }
+                }
+            }
+
+            if (rem.anyEnabled) {
+                OutlinedTextField(
+                    value = rem.reminderHour.toString(),
+                    onValueChange = {
+                        val h = it.filter { c -> c.isDigit() }.toIntOrNull()
+                        if (h != null && h in 0..23) vm.updateReminders(rem.copy(reminderHour = h))
+                    },
+                    label = { Text("Reminder time (hour, 0–23)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            OutlinedButton(onClick = { vm.sendTestNotification() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Send a test notification")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
