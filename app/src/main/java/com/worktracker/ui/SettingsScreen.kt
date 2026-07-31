@@ -51,93 +51,82 @@ fun SettingsScreen(vm: AppViewModel) {
         RateTablesSection(config, vm::updateTaxConfig, vm::resetTaxConfig)
         BackupSection(vm)
         SectionFooter(
-            "Fully offline. No ads, no tracking, no account. Your data stays on this device. " +
-                "Tax, NI and absence figures are estimates based on the editable ${config.taxYearLabel} rates."
+            "Changes save automatically. Fully offline — no ads, no tracking, no account. Your data " +
+                "stays on this device. Tax, NI and absence figures are estimates based on the editable " +
+                "${config.taxYearLabel} rates."
         )
     }
 }
 
 @Composable
 private fun ScheduleSection(schedule: WeeklySchedule, onSave: (WeeklySchedule) -> Unit) {
-    val fields = remember(schedule) { schedule.hours.map { mutableStateOf(Format.plain(it)) }.toMutableList() }
+    val fields = remember { schedule.hours.map { mutableStateOf(Format.plain(it)) } }
+    fun save() = onSave(WeeklySchedule(fields.map { it.value.toDoubleOrNull() ?: 0.0 }))
     InsetGroup(
         header = "Weekly schedule",
-        footer = "Expected hours per day, repeating every week. 0 = non-working day.",
+        footer = "Expected hours per day. This pattern repeats every week — 0 = a non-working day.",
         rows = WeeklySchedule.DAY_LABELS.mapIndexed { i, label ->
-            { InlineFieldRow(dayName(label), fields[i].value) { fields[i].value = it.filter { c -> c.isDigit() || c == '.' } } }
+            { InlineFieldRow(dayName(label), fields[i].value, KeyboardType.Decimal) { fields[i].value = num(it); save() } }
         }
     )
-    Spacer(Modifier.height(12.dp))
-    ContentPadding {
-        PrimaryButton("Save schedule", onClick = { onSave(WeeklySchedule(fields.map { it.value.toDoubleOrNull() ?: 0.0 })) })
-    }
 }
 
 @Composable
 private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
-    var rate by remember(settings) { mutableStateOf(Format.plain(settings.hourlyRate)) }
-    var code by remember(settings) { mutableStateOf(settings.taxCode) }
-    var ot by remember(settings) { mutableStateOf(Format.plain(settings.overtimeMultiplier)) }
-    var pct by remember(settings) { mutableStateOf(Format.plain(settings.pensionPercent)) }
-    var scheme by remember(settings) { mutableStateOf(settings.pensionScheme) }
+    var rate by remember { mutableStateOf(Format.plain(settings.hourlyRate)) }
+    var code by remember { mutableStateOf(settings.taxCode) }
+    var ot by remember { mutableStateOf(Format.plain(settings.overtimeMultiplier)) }
+    var pct by remember { mutableStateOf(Format.plain(settings.pensionPercent)) }
+    var scheme by remember { mutableStateOf(settings.pensionScheme) }
+
+    fun save() = onSave(settings.copy(
+        hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
+        taxCode = code.ifBlank { "1257L" },
+        overtimeMultiplier = ot.toDoubleOrNull() ?: 1.0,
+        pensionScheme = scheme,
+        pensionPercent = pct.toDoubleOrNull() ?: 0.0
+    ))
 
     InsetGroup(
         header = "Pay",
         rows = listOf(
-            { InlineFieldRow("Hourly rate (£)", rate, KeyboardType.Decimal) { rate = it.filter { c -> c.isDigit() || c == '.' } } },
-            { InlineFieldRow("Tax code", code, KeyboardType.Text) { code = it.uppercase() } },
-            { InlineFieldRow("Overtime ×", ot, KeyboardType.Decimal) { ot = it.filter { c -> c.isDigit() || c == '.' } } }
+            { InlineFieldRow("Hourly rate (£)", rate, KeyboardType.Decimal) { rate = num(it); save() } },
+            { InlineFieldRow("Tax code", code, KeyboardType.Text) { code = it.uppercase(); save() } },
+            { InlineFieldRow("Overtime ×", ot, KeyboardType.Decimal) { ot = num(it); save() } }
         )
     )
     InsetGroup(
         header = "Pension scheme",
         rows = PensionScheme.entries.map { s ->
-            { SelectionRow(schemeLabel(s), s == scheme) { scheme = s } }
+            { SelectionRow(schemeLabel(s), s == scheme) { scheme = s; save() } }
         }
     )
     if (scheme != PensionScheme.NONE) {
         InsetGroup(rows = listOf {
-            InlineFieldRow("Contribution (%)", pct, KeyboardType.Decimal) { pct = it.filter { c -> c.isDigit() || c == '.' } }
-        })
-    }
-    Spacer(Modifier.height(12.dp))
-    ContentPadding {
-        PrimaryButton("Save pay settings", onClick = {
-            onSave(settings.copy(
-                hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
-                taxCode = code.ifBlank { "1257L" },
-                overtimeMultiplier = ot.toDoubleOrNull() ?: 1.0,
-                pensionScheme = scheme,
-                pensionPercent = pct.toDoubleOrNull() ?: 0.0
-            ))
+            InlineFieldRow("Contribution (%)", pct, KeyboardType.Decimal) { pct = num(it); save() }
         })
     }
 }
 
 @Composable
 private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
-    var days by remember(settings) { mutableStateOf(Format.plain(settings.leaveEntitlementDays)) }
-    var month by remember(settings) { mutableStateOf(settings.leaveYearStartMonth.toString()) }
-    var day by remember(settings) { mutableStateOf(settings.leaveYearStartDay.toString()) }
+    var days by remember { mutableStateOf(Format.plain(settings.leaveEntitlementDays)) }
+    var month by remember { mutableStateOf(settings.leaveYearStartMonth.toString()) }
+    var day by remember { mutableStateOf(settings.leaveYearStartDay.toString()) }
+    fun save() = onSave(settings.copy(
+        leaveEntitlementDays = days.toDoubleOrNull() ?: settings.leaveEntitlementDays,
+        leaveYearStartMonth = (month.toIntOrNull() ?: 1).coerceIn(1, 12),
+        leaveYearStartDay = (day.toIntOrNull() ?: 1).coerceIn(1, 31)
+    ))
     InsetGroup(
         header = "Annual leave",
         footer = "Statutory minimum is 5.6 weeks (28 days for a 5-day week).",
         rows = listOf(
-            { InlineFieldRow("Entitlement (days)", days, KeyboardType.Decimal) { days = it.filter { c -> c.isDigit() || c == '.' } } },
-            { InlineFieldRow("Leave year start month", month, KeyboardType.Number) { month = it.filter { c -> c.isDigit() } } },
-            { InlineFieldRow("Leave year start day", day, KeyboardType.Number) { day = it.filter { c -> c.isDigit() } } }
+            { InlineFieldRow("Entitlement (days)", days, KeyboardType.Decimal) { days = num(it); save() } },
+            { InlineFieldRow("Leave year start month", month, KeyboardType.Number) { month = it.filter { c -> c.isDigit() }; save() } },
+            { InlineFieldRow("Leave year start day", day, KeyboardType.Number) { day = it.filter { c -> c.isDigit() }; save() } }
         )
     )
-    Spacer(Modifier.height(12.dp))
-    ContentPadding {
-        PrimaryButton("Save leave settings", onClick = {
-            onSave(settings.copy(
-                leaveEntitlementDays = days.toDoubleOrNull() ?: settings.leaveEntitlementDays,
-                leaveYearStartMonth = (month.toIntOrNull() ?: 1).coerceIn(1, 12),
-                leaveYearStartDay = (day.toIntOrNull() ?: 1).coerceIn(1, 31)
-            ))
-        })
-    }
 }
 
 @Composable
@@ -182,62 +171,70 @@ private fun RateTablesSection(config: TaxYearConfig, onSave: (TaxYearConfig) -> 
         }
     )
     if (expanded) {
-        var pa by remember(config) { mutableStateOf(Format.plain(config.personalAllowance)) }
-        var brl by remember(config) { mutableStateOf(Format.plain(config.basicRateLimit)) }
-        var art by remember(config) { mutableStateOf(Format.plain(config.additionalRateThreshold)) }
-        var br by remember(config) { mutableStateOf(Format.plain(config.basicRate * 100)) }
-        var hr by remember(config) { mutableStateOf(Format.plain(config.higherRate * 100)) }
-        var ar by remember(config) { mutableStateOf(Format.plain(config.additionalRate * 100)) }
-        var nipt by remember(config) { mutableStateOf(Format.plain(config.niPrimaryThreshold)) }
-        var niuel by remember(config) { mutableStateOf(Format.plain(config.niUpperEarningsLimit)) }
-        var nimain by remember(config) { mutableStateOf(Format.plain(config.niMainRate * 100)) }
-        var niadd by remember(config) { mutableStateOf(Format.plain(config.niAdditionalRate * 100)) }
-        var ssp by remember(config) { mutableStateOf(Format.plain(config.sspWeeklyRate)) }
-        var sspPct by remember(config) { mutableStateOf(Format.plain(config.sspPercentOfAwe * 100)) }
+        val pa = remember { mutableStateOf(Format.plain(config.personalAllowance)) }
+        val brl = remember { mutableStateOf(Format.plain(config.basicRateLimit)) }
+        val art = remember { mutableStateOf(Format.plain(config.additionalRateThreshold)) }
+        val br = remember { mutableStateOf(Format.plain(config.basicRate * 100)) }
+        val hr = remember { mutableStateOf(Format.plain(config.higherRate * 100)) }
+        val ar = remember { mutableStateOf(Format.plain(config.additionalRate * 100)) }
+        val nipt = remember { mutableStateOf(Format.plain(config.niPrimaryThreshold)) }
+        val niuel = remember { mutableStateOf(Format.plain(config.niUpperEarningsLimit)) }
+        val nimain = remember { mutableStateOf(Format.plain(config.niMainRate * 100)) }
+        val niadd = remember { mutableStateOf(Format.plain(config.niAdditionalRate * 100)) }
+        val ssp = remember { mutableStateOf(Format.plain(config.sspWeeklyRate)) }
+        val sspPct = remember { mutableStateOf(Format.plain(config.sspPercentOfAwe * 100)) }
+
+        fun d(s: String, fallback: Double) = s.toDoubleOrNull() ?: fallback
+        fun save() = onSave(config.copy(
+            personalAllowance = d(pa.value, config.personalAllowance),
+            basicRateLimit = d(brl.value, config.basicRateLimit),
+            additionalRateThreshold = d(art.value, config.additionalRateThreshold),
+            basicRate = d(br.value, config.basicRate * 100) / 100,
+            higherRate = d(hr.value, config.higherRate * 100) / 100,
+            additionalRate = d(ar.value, config.additionalRate * 100) / 100,
+            niPrimaryThreshold = d(nipt.value, config.niPrimaryThreshold),
+            niUpperEarningsLimit = d(niuel.value, config.niUpperEarningsLimit),
+            niMainRate = d(nimain.value, config.niMainRate * 100) / 100,
+            niAdditionalRate = d(niadd.value, config.niAdditionalRate * 100) / 100,
+            sspWeeklyRate = d(ssp.value, config.sspWeeklyRate),
+            sspPercentOfAwe = d(sspPct.value, config.sspPercentOfAwe * 100) / 100
+        ))
 
         InsetGroup(
             header = "Income tax",
             rows = listOf(
-                { InlineFieldRow("Personal allowance (£/yr)", pa, KeyboardType.Decimal) { pa = num(it) } },
-                { InlineFieldRow("Basic rate limit (£/yr)", brl, KeyboardType.Decimal) { brl = num(it) } },
-                { InlineFieldRow("Additional threshold (£/yr)", art, KeyboardType.Decimal) { art = num(it) } },
-                { InlineFieldRow("Basic rate (%)", br, KeyboardType.Decimal) { br = num(it) } },
-                { InlineFieldRow("Higher rate (%)", hr, KeyboardType.Decimal) { hr = num(it) } },
-                { InlineFieldRow("Additional rate (%)", ar, KeyboardType.Decimal) { ar = num(it) } }
+                { InlineFieldRow("Personal allowance (£/yr)", pa.value, KeyboardType.Decimal) { pa.value = num(it); save() } },
+                { InlineFieldRow("Basic rate limit (£/yr)", brl.value, KeyboardType.Decimal) { brl.value = num(it); save() } },
+                { InlineFieldRow("Additional threshold (£/yr)", art.value, KeyboardType.Decimal) { art.value = num(it); save() } },
+                { InlineFieldRow("Basic rate (%)", br.value, KeyboardType.Decimal) { br.value = num(it); save() } },
+                { InlineFieldRow("Higher rate (%)", hr.value, KeyboardType.Decimal) { hr.value = num(it); save() } },
+                { InlineFieldRow("Additional rate (%)", ar.value, KeyboardType.Decimal) { ar.value = num(it); save() } }
             )
         )
         InsetGroup(
             header = "National Insurance & SSP",
             rows = listOf(
-                { InlineFieldRow("NI primary threshold (£/yr)", nipt, KeyboardType.Decimal) { nipt = num(it) } },
-                { InlineFieldRow("NI upper earnings (£/yr)", niuel, KeyboardType.Decimal) { niuel = num(it) } },
-                { InlineFieldRow("NI main rate (%)", nimain, KeyboardType.Decimal) { nimain = num(it) } },
-                { InlineFieldRow("NI additional rate (%)", niadd, KeyboardType.Decimal) { niadd = num(it) } },
-                { InlineFieldRow("SSP weekly rate (£)", ssp, KeyboardType.Decimal) { ssp = num(it) } },
-                { InlineFieldRow("SSP cap (% of AWE)", sspPct, KeyboardType.Decimal) { sspPct = num(it) } }
+                { InlineFieldRow("NI primary threshold (£/yr)", nipt.value, KeyboardType.Decimal) { nipt.value = num(it); save() } },
+                { InlineFieldRow("NI upper earnings (£/yr)", niuel.value, KeyboardType.Decimal) { niuel.value = num(it); save() } },
+                { InlineFieldRow("NI main rate (%)", nimain.value, KeyboardType.Decimal) { nimain.value = num(it); save() } },
+                { InlineFieldRow("NI additional rate (%)", niadd.value, KeyboardType.Decimal) { niadd.value = num(it); save() } },
+                { InlineFieldRow("SSP weekly rate (£)", ssp.value, KeyboardType.Decimal) { ssp.value = num(it); save() } },
+                { InlineFieldRow("SSP cap (% of AWE)", sspPct.value, KeyboardType.Decimal) { sspPct.value = num(it); save() } }
             )
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         ContentPadding {
-            PrimaryButton("Save rates", onClick = {
-                onSave(config.copy(
-                    personalAllowance = pa.toDoubleOrNull() ?: config.personalAllowance,
-                    basicRateLimit = brl.toDoubleOrNull() ?: config.basicRateLimit,
-                    additionalRateThreshold = art.toDoubleOrNull() ?: config.additionalRateThreshold,
-                    basicRate = (br.toDoubleOrNull() ?: config.basicRate * 100) / 100,
-                    higherRate = (hr.toDoubleOrNull() ?: config.higherRate * 100) / 100,
-                    additionalRate = (ar.toDoubleOrNull() ?: config.additionalRate * 100) / 100,
-                    niPrimaryThreshold = nipt.toDoubleOrNull() ?: config.niPrimaryThreshold,
-                    niUpperEarningsLimit = niuel.toDoubleOrNull() ?: config.niUpperEarningsLimit,
-                    niMainRate = (nimain.toDoubleOrNull() ?: config.niMainRate * 100) / 100,
-                    niAdditionalRate = (niadd.toDoubleOrNull() ?: config.niAdditionalRate * 100) / 100,
-                    sspWeeklyRate = ssp.toDoubleOrNull() ?: config.sspWeeklyRate,
-                    sspPercentOfAwe = (sspPct.toDoubleOrNull() ?: config.sspPercentOfAwe * 100) / 100
-                ))
+            PlainButton("Reset to ${config.taxYearLabel} defaults", onClick = {
+                val def = TaxYearConfig()
+                pa.value = Format.plain(def.personalAllowance); brl.value = Format.plain(def.basicRateLimit)
+                art.value = Format.plain(def.additionalRateThreshold); br.value = Format.plain(def.basicRate * 100)
+                hr.value = Format.plain(def.higherRate * 100); ar.value = Format.plain(def.additionalRate * 100)
+                nipt.value = Format.plain(def.niPrimaryThreshold); niuel.value = Format.plain(def.niUpperEarningsLimit)
+                nimain.value = Format.plain(def.niMainRate * 100); niadd.value = Format.plain(def.niAdditionalRate * 100)
+                ssp.value = Format.plain(def.sspWeeklyRate); sspPct.value = Format.plain(def.sspPercentOfAwe * 100)
+                onReset()
             })
         }
-        Spacer(Modifier.height(10.dp))
-        ContentPadding { PlainButton("Reset to ${config.taxYearLabel} defaults", onClick = onReset) }
     }
 }
 

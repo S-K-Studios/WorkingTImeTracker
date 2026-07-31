@@ -6,14 +6,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccessTimeFilled
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,10 +55,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
-    data object Home : Dest("home", "Track", Icons.Filled.AccessTimeFilled)
-    data object History : Dest("history", "History", Icons.AutoMirrored.Filled.List)
-    data object Settings : Dest("settings", "Settings", Icons.Filled.Settings)
+private sealed class Dest(
+    val route: String, val label: String,
+    val icon: ImageVector, val selectedIcon: ImageVector
+) {
+    data object Home : Dest("home", "Track", Icons.Outlined.AccessTime, Icons.Filled.AccessTimeFilled)
+    data object History : Dest("history", "History", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth)
+    data object Settings : Dest("settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings)
 }
 
 @Composable
@@ -97,8 +105,14 @@ private fun AppRoot() {
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(dest.icon, contentDescription = dest.label) },
-                            label = { Text(dest.label) },
+                            icon = {
+                                Icon(
+                                    if (selected) dest.selectedIcon else dest.icon,
+                                    contentDescription = dest.label,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            },
+                            label = { Text(dest.label, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = ios.blue,
                                 selectedTextColor = ios.blue,
