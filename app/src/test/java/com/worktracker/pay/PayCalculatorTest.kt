@@ -70,4 +70,36 @@ class PayCalculatorTest {
         val b = PayCalculator.forPeriod(500.0, s, config)
         assertEquals(100.0, b.incomeTax, 0.02) // 20% of 500
     }
+
+    // --- Tax code parsing (annual figures) ---
+
+    @Test
+    fun reducedAllowanceCode_1100L() {
+        // Allowance £11,000; on £20,000 income taxable £9,000 -> £1,800 tax.
+        assertEquals(1800.0, PayCalculator.annualIncomeTax(20_000.0, "1100L", config), 0.01)
+    }
+
+    @Test
+    fun standardCode_1257L() {
+        // Allowance £12,570; taxable £7,430 -> £1,486 tax.
+        assertEquals(1486.0, PayCalculator.annualIncomeTax(20_000.0, "1257L", config), 0.01)
+    }
+
+    @Test
+    fun emergencyX_suffixIgnoredForAllowance() {
+        // 1257LX == 1257L for the amount (X only changes to a non-cumulative basis).
+        assertEquals(
+            PayCalculator.annualIncomeTax(20_000.0, "1257L", config),
+            PayCalculator.annualIncomeTax(20_000.0, "1257LX", config), 0.001
+        )
+        // The bug case: reduced allowance must survive an X suffix (and a space).
+        assertEquals(1800.0, PayCalculator.annualIncomeTax(20_000.0, "1100LX", config), 0.01)
+        assertEquals(1800.0, PayCalculator.annualIncomeTax(20_000.0, "1100L X", config), 0.01)
+    }
+
+    @Test
+    fun kCode_addsToTaxablePay() {
+        // K475 -> negative allowance £4,750 added to income; £24,750 taxable at 20% = £4,950.
+        assertEquals(4950.0, PayCalculator.annualIncomeTax(20_000.0, "K475", config), 0.01)
+    }
 }

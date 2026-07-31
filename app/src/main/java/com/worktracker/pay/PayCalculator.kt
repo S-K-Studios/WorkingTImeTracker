@@ -76,17 +76,25 @@ object PayCalculator {
     /** Annual Income Tax for a given taxable income, honouring common tax codes. */
     fun annualIncomeTax(income: Double, taxCode: String, config: TaxYearConfig): Double {
         if (income <= 0.0) return 0.0
-        val code = taxCode.trim().uppercase()
+        var code = taxCode.trim().uppercase().replace(" ", "")
+        // Emergency / non-cumulative markers (X, W1, M1) don't change the allowance or bands;
+        // this engine already works on a non-cumulative (period) basis, so just strip them.
+        for (marker in listOf("W1M1", "M1", "W1", "X")) {
+            if (code.endsWith(marker)) { code = code.dropLast(marker.length); break }
+        }
+        // Regional prefix: S = Scotland, C = Wales. Allowance is read the same way; note that
+        // Scottish band differences are not modelled (see README limitation).
+        val core = code.trimStart('S', 'C')
 
         // Whole-income flat-rate codes.
-        when {
-            code == "NT" -> return 0.0
-            code == "BR" -> return income * config.basicRate
-            code == "D0" -> return income * config.higherRate
-            code == "D1" -> return income * config.additionalRate
+        when (core) {
+            "NT" -> return 0.0
+            "BR" -> return income * config.basicRate
+            "D0" -> return income * config.higherRate
+            "D1" -> return income * config.additionalRate
         }
 
-        val allowance = allowanceForCode(code, income, config)
+        val allowance = allowanceForCode(core, income, config)
         // K codes carry a negative allowance (added to taxable income).
         val taxable = max(0.0, income - allowance)
         if (taxable <= 0.0) return 0.0
@@ -104,17 +112,20 @@ object PayCalculator {
             atAdditional * config.additionalRate
     }
 
-    private fun allowanceForCode(code: String, income: Double, config: TaxYearConfig): Double {
-        val digits = code.dropLast(1).filter { it.isDigit() }
+    /** [core] has already had spaces, emergency markers and any S/C region prefix removed. */
+    private fun allowanceForCode(core: String, income: Double, config: TaxYearConfig): Double {
         val base: Double = when {
-            code == "0T" -> 0.0
-            code.startsWith("K") -> {
-                val n = code.drop(1).filter { it.isDigit() }.toIntOrNull() ?: 0
-                return -(n * 10.0) // negative allowance; no taper on K codes here
+            core == "0T" -> 0.0
+            // K codes add to taxable pay: the number is a negative allowance.
+            core.startsWith("K") -> {
+                val n = core.drop(1).filter { it.isDigit() }.toIntOrNull() ?: 0
+                return -(n * 10.0) // no taper on K codes here
             }
-            code.endsWith("L") || code.endsWith("M") || code.endsWith("N") ->
-                (digits.toIntOrNull()?.times(10.0)) ?: config.personalAllowance
-            else -> config.personalAllowance
+            else -> {
+                // Suffix codes (L, M, N, T, …): allowance = the number × 10.
+                val digits = core.filter { it.isDigit() }
+                if (digits.isNotEmpty()) digits.toInt() * 10.0 else config.personalAllowance
+            }
         }
         return applyTaper(base, income, config)
     }
