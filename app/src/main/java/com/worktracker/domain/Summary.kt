@@ -1,0 +1,170 @@
+package com.worktracker.domain
+
+import com.worktracker.data.DayRecord
+import com.worktracker.data.RecordType
+import com.worktracker.pay.PayCalculator
+import com.worktracker.pay.PaySettings
+import com.worktracker.pay.TaxYearConfig
+import com.worktracker.pay.WeeklySchedule
+import com.worktracker.util.DayRange
+import com.worktracker.util.Dates
+import kotlin.math.min
+
+enum class DayStatus { WORKED_CONFIRMED, WORKED_PENDING, ANNUAL_LEAVE, SICK, REST }
+
+/** One day in a week view: its schedule expectation and what (if anything) was recorded. */
+data class DayCell(
+    val epochDay: Long,
+    val status: DayStatus,
+    val expectedHours: Double,
+    val hours: Double,
+    val record: DayRecord?
+)
+
+data class PeriodSummary(
+    val expectedHours: Double,
+    val workedHours: Double,
+    val annualLeaveHours: Double,
+    val sickDays: Int,
+    val pendingHours: Double,
+    val gross: Double,
+    val ssp: Double,
+    val incomeTax: Double,
+    val nationalInsurance: Double,
+    val pension: Double
+) {
+    val takeHome: Double get() = gross - incomeTax - nationalInsurance - pension
+    val totalDeductions: Double get() = incomeTax + nationalInsurance + pension
+
+    companion object {
+        val EMPTY = PeriodSummary(0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    }
+}
+
+object SummaryEngine {
+
+    fun rateFor(record: DayRecord?, settings: PaySettings): Double =
+        record?.rateOverride ?: settings.hourlyRate
+
+    /** Build the 7 day cells for a week (or any list of days), pre-filling from the schedule. */
+    fun buildCells(days: List<Long>, records: Map<Long, DayRecord>, schedule: WeeklySchedule): List<DayCell> =
+        days.map { day ->
+            val expected = schedule.expectedFor(Dates.mondayIndex(day))
+            val rec = records[day]
+            when (rec?.recordType) {
+                RecordType.WORKED -> DayCell(day,
+                    if (rec.confirmed) DayStatus.WORKED_CONFIRMED else DayStatus.WORKED_PENDING,
+                    expected, rec.hours, rec)
+                RecordType.ANNUAL_LEAVE -> DayCell(day, DayStatus.ANNUAL_LEAVE, expected, rec.hours, rec)
+                RecordType.SICK -> DayCell(day, DayStatus.SICK, expected, rec.hours, rec)
+                null -> if (expected > 0.0)
+                    DayCell(day, DayStatus.WORKED_PENDING, expected, expected, null)
+                else
+                    DayCell(day, DayStatus.REST, expected, 0.0, null)
+            }
+        }
+
+    fun weekSummary(
+        range: DayRange,
+        allRecords: List<DayRecord>,
+        schedule: WeeklySchedule,
+        settings: PaySettings,
+        config: TaxYearConfig
+    ): PeriodSummary {
+        val byDay = allRecords.associateBy { it.epochDay }
+        val cells = buildCells(range.days(), byDay, schedule)
+        return payForWeek(cells, schedule, settings, config)
+    }
+
+    /**
+     * A month: PAYE and SSP are weekly, so group the month's days by week and sum each
+     * week's figures. Only days within the month are counted.
+     */
+    fun monthSummary(
+        range: DayRange,
+        allRecords: List<DayRecord>,
+        schedule: WeeklySchedule,
+        settings: PaySettings,
+        config: TaxYearConfig
+    ): PeriodSummary {
+        val byDay = allRecords.associateBy { it.epochDay }
+        val weeks = range.days().groupBy { Dates.weekOf(it).startEpochDay }
+        var acc = PeriodSummary.EMPTY
+        for ((_, days) in weeks) {
+            val cells = buildCells(days, byDay, schedule)
+            acc = acc + payForWeek(cells, schedule, settings, config)
+        }
+        return acc
+    }
+
+    /** Compute gross (incl. SSP) and PAYE for one pay week's worth of cells. */
+    private fun payForWeek(
+        cells: List<DayCell>,
+        schedule: WeeklySchedule,
+        settings: PaySettings,
+        config: TaxYearConfig
+    ): PeriodSummary {
+        val expected = cells.sumOf { it.expectedHours }
+        val worked = cells.filter { it.status == DayStatus.WORKED_CONFIRMED }.sumOf { it.hours }
+        val leave = cells.filter { it.status == DayStatus.ANNUAL_LEAVE }.sumOf { it.hours }
+        val sickDays = cells.count { it.status == DayStatus.SICK }
+        val pending = cells.filter { it.status == DayStatus.WORKED_PENDING }.sumOf { it.hours }
+
+        // Worked + annual leave both pay at the (normal) hourly rate.
+        val hoursGross = cells.filter {
+            it.status == DayStatus.WORKED_CONFIRMED || it.status == DayStatus.ANNUAL_LEAVE
+        }.sumOf { it.hours * rateFor(it.record, settings) }
+
+        val ssp = sspForWeek(sickDays, schedule, settings, config)
+        val gross = hoursGross + ssp
+        val b = PayCalculator.forPeriod(gross, settings, config)
+
+        return PeriodSummary(
+            expectedHours = expected,
+            workedHours = worked,
+            annualLeaveHours = leave,
+            sickDays = sickDays,
+            pendingHours = pending,
+            gross = b.gross,
+            ssp = round2(ssp),
+            incomeTax = b.incomeTax,
+            nationalInsurance = b.nationalInsurance,
+            pension = b.pension
+        )
+    }
+
+    /**
+     * Statutory Sick Pay for the week: lower of the flat weekly rate or 80% of average
+     * weekly earnings (approximated as normal expected weekly pay), spread across the
+     * week's working days. No waiting days from 6 Apr 2026.
+     */
+    private fun sspForWeek(
+        sickDays: Int,
+        schedule: WeeklySchedule,
+        settings: PaySettings,
+        config: TaxYearConfig
+    ): Double {
+        if (sickDays <= 0) return 0.0
+        val workingDays = schedule.workingDaysPerWeek
+        if (workingDays <= 0) return 0.0
+        val awe = schedule.weeklyTotal * settings.hourlyRate
+        val weeklySsp = min(config.sspWeeklyRate, config.sspPercentOfAwe * awe)
+        val dailySsp = weeklySsp / workingDays
+        return dailySsp * min(sickDays, workingDays)
+    }
+
+    private fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
+
+    private operator fun PeriodSummary.plus(o: PeriodSummary) = PeriodSummary(
+        expectedHours = expectedHours + o.expectedHours,
+        workedHours = workedHours + o.workedHours,
+        annualLeaveHours = annualLeaveHours + o.annualLeaveHours,
+        sickDays = sickDays + o.sickDays,
+        pendingHours = pendingHours + o.pendingHours,
+        gross = gross + o.gross,
+        ssp = ssp + o.ssp,
+        incomeTax = incomeTax + o.incomeTax,
+        nationalInsurance = nationalInsurance + o.nationalInsurance,
+        pension = pension + o.pension
+    )
+}

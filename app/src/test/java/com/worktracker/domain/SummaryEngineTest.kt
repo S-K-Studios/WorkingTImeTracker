@@ -1,0 +1,64 @@
+package com.worktracker.domain
+
+import com.worktracker.data.DayRecord
+import com.worktracker.data.RecordType
+import com.worktracker.pay.PayCalculator
+import com.worktracker.pay.PaySettings
+import com.worktracker.pay.PensionScheme
+import com.worktracker.pay.TaxYearConfig
+import com.worktracker.pay.WeeklySchedule
+import com.worktracker.util.Dates
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SummaryEngineTest {
+
+    private val config = TaxYearConfig()
+    private val settings = PaySettings(hourlyRate = 10.0, pensionScheme = PensionScheme.NONE, pensionPercent = 0.0)
+    private val schedule = WeeklySchedule(listOf(8.0, 8.0, 8.0, 8.0, 8.0, 0.0, 0.0)) // 40h Mon-Fri
+    private val week = Dates.weekOf(Dates.today())
+    private val days = week.days() // Mon..Sun epoch-days
+
+    private fun worked(i: Int, h: Double = 8.0) =
+        DayRecord(days[i], RecordType.WORKED.name, h, confirmed = true)
+
+    @Test
+    fun fiveWorkedDays_grossMatchesRateTimesHours() {
+        val recs = (0..4).map { worked(it) }
+        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        assertEquals(40.0, s.workedHours, 0.001)
+        assertEquals(0.0, s.pendingHours, 0.001)
+        assertEquals(PayCalculator.forPeriod(400.0, settings, config).gross, s.gross, 0.01)
+    }
+
+    @Test
+    fun noRecords_allPendingNoPay() {
+        val s = SummaryEngine.weekSummary(week, emptyList(), schedule, settings, config)
+        assertEquals(0.0, s.workedHours, 0.001)
+        assertEquals(40.0, s.pendingHours, 0.001) // 5 x 8h expected, unconfirmed
+        assertEquals(0.0, s.gross, 0.001)
+    }
+
+    @Test
+    fun annualLeave_paidAtNormalRate() {
+        val recs = (0..3).map { worked(it) } +
+            DayRecord(days[4], RecordType.ANNUAL_LEAVE.name, 8.0, confirmed = true)
+        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        assertEquals(32.0, s.workedHours, 0.001)
+        assertEquals(8.0, s.annualLeaveHours, 0.001)
+        // Leave paid same as work: gross still equals a full 40h at £10.
+        assertEquals(PayCalculator.forPeriod(400.0, settings, config).gross, s.gross, 0.01)
+    }
+
+    @Test
+    fun sickDay_paysStatutorySickPay() {
+        val recs = (0..3).map { worked(it) } +
+            DayRecord(days[4], RecordType.SICK.name, 8.0, confirmed = true)
+        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        assertEquals(1, s.sickDays)
+        // AWE = 40h * £10 = £400; 80% = £320; min(£123.25, £320) = £123.25; /5 working days = £24.65
+        assertEquals(24.65, s.ssp, 0.01)
+        // Gross = 32h worked (£320) + SSP (£24.65)
+        assertEquals(PayCalculator.forPeriod(344.65, settings, config).gross, s.gross, 0.01)
+    }
+}

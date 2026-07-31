@@ -1,0 +1,102 @@
+package com.worktracker
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.worktracker.ui.AppViewModel
+import com.worktracker.ui.EditDayScreen
+import com.worktracker.ui.HistoryScreen
+import com.worktracker.ui.HomeScreen
+import com.worktracker.ui.SettingsScreen
+import com.worktracker.ui.theme.WorkTrackerTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            WorkTrackerTheme {
+                AppRoot()
+            }
+        }
+    }
+}
+
+private sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
+    data object Home : Dest("home", "Track", Icons.Filled.Schedule)
+    data object History : Dest("history", "History", Icons.Filled.List)
+    data object Settings : Dest("settings", "Settings", Icons.Filled.Settings)
+}
+
+@Composable
+private fun AppRoot() {
+    val nav = rememberNavController()
+    val vm: AppViewModel = viewModel()
+    val tabs = listOf(Dest.Home, Dest.History, Dest.Settings)
+
+    Scaffold(
+        bottomBar = {
+            val backStack by nav.currentBackStackEntryAsState()
+            val current = backStack?.destination
+            NavigationBar {
+                tabs.forEach { dest ->
+                    val selected = current?.hierarchy?.any { it.route == dest.route } == true
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = {
+                            nav.navigate(dest.route) {
+                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(dest.icon, contentDescription = dest.label) },
+                        label = { Text(dest.label) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        NavHost(
+            navController = nav,
+            startDestination = Dest.Home.route,
+            modifier = Modifier.padding(padding)
+        ) {
+            composable(Dest.Home.route) {
+                HomeScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
+            }
+            composable(Dest.History.route) {
+                HistoryScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
+            }
+            composable(Dest.Settings.route) {
+                SettingsScreen(vm)
+            }
+            composable("edit/{day}") { entry ->
+                val day = entry.arguments?.getString("day")?.toLongOrNull()
+                if (day != null) EditDayScreen(vm, epochDay = day, onDone = { nav.popBackStack() })
+            }
+        }
+    }
+}

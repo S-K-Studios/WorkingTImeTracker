@@ -1,0 +1,73 @@
+package com.worktracker.pay
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PayCalculatorTest {
+
+    private val config = TaxYearConfig() // 2026/27 defaults
+    private val base = PaySettings(
+        hourlyRate = 12.21,
+        payFrequency = PayFrequency.WEEKLY,
+        taxCode = "1257L",
+        pensionScheme = PensionScheme.NONE,
+        pensionPercent = 0.0
+    )
+
+    @Test
+    fun basicRateWeekly_noPension() {
+        // £500/week, code 1257L, no pension.
+        val b = PayCalculator.forPeriod(500.0, base, config)
+        // annual 26,000; taxable 13,430; tax 2,686/yr -> 51.65/wk
+        assertEquals(51.65, b.incomeTax, 0.02)
+        // NI: (500 - 241.73) * 8% = 20.66
+        assertEquals(20.66, b.nationalInsurance, 0.02)
+        assertEquals(0.0, b.pension, 0.001)
+        assertEquals(500.0 - 51.65 - 20.66, b.takeHome, 0.03)
+    }
+
+    @Test
+    fun netPayPension_reducesTaxableButNotNi() {
+        val s = base.copy(pensionScheme = PensionScheme.NET_PAY_ARRANGEMENT, pensionPercent = 5.0)
+        val b = PayCalculator.forPeriod(500.0, s, config)
+        assertEquals(25.0, b.pension, 0.001)               // 5% of 500
+        // taxable 475/wk -> annual 24,700; taxable 12,130; tax 2,426/yr -> 46.65/wk
+        assertEquals(46.65, b.incomeTax, 0.02)
+        // NI still on full 500 for net-pay arrangement
+        assertEquals(20.66, b.nationalInsurance, 0.02)
+    }
+
+    @Test
+    fun salarySacrifice_reducesBothTaxAndNi() {
+        val s = base.copy(pensionScheme = PensionScheme.SALARY_SACRIFICE, pensionPercent = 5.0)
+        val b = PayCalculator.forPeriod(500.0, s, config)
+        // NI now on 475: (475 - 241.73) * 8% = 18.66
+        assertEquals(18.66, b.nationalInsurance, 0.02)
+    }
+
+    @Test
+    fun belowThresholds_noTaxNoNi() {
+        val b = PayCalculator.forPeriod(200.0, base, config)
+        // 200/wk -> annual 10,400 < PA; no tax. NI: below 241.73 weekly PT.
+        assertEquals(0.0, b.incomeTax, 0.001)
+        assertEquals(0.0, b.nationalInsurance, 0.001)
+    }
+
+    @Test
+    fun higherRate_kicksInAboveThreshold() {
+        // £1,200/week -> annual 62,400; into higher-rate band.
+        val b = PayCalculator.forPeriod(1200.0, base, config)
+        // taxable 49,830; basic 37,700*20%=7,540; higher (49,830-37,700)=12,130*40%=4,852
+        // total 12,392/yr -> 238.31/wk
+        assertEquals(238.31, b.incomeTax, 0.05)
+        // NI: main (966.73-241.73)*8% = 58.0 + additional (1200-966.73)*2% = 4.67 -> 62.67
+        assertEquals(62.67, b.nationalInsurance, 0.05)
+    }
+
+    @Test
+    fun brCode_taxesEverythingAtBasicRate() {
+        val s = base.copy(taxCode = "BR")
+        val b = PayCalculator.forPeriod(500.0, s, config)
+        assertEquals(100.0, b.incomeTax, 0.02) // 20% of 500
+    }
+}
