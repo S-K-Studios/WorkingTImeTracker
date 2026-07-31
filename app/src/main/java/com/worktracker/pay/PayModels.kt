@@ -62,7 +62,11 @@ data class PaySettings(
     val payFrequency: PayFrequency = PayFrequency.WEEKLY,
     val taxCode: String = "1257L",
     val pensionScheme: PensionScheme = PensionScheme.NET_PAY_ARRANGEMENT,
-    val pensionPercent: Double = 5.0         // % of gross pay
+    val pensionPercent: Double = 5.0,        // % of gross pay
+    // Annual leave entitlement. Statutory minimum is 5.6 weeks (28 days for a 5-day week).
+    val leaveEntitlementDays: Double = 28.0,
+    val leaveYearStartMonth: Int = 1,        // 1 = January
+    val leaveYearStartDay: Int = 1
 )
 
 /**

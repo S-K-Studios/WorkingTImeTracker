@@ -25,6 +25,7 @@ import com.worktracker.data.DayRecord
 import com.worktracker.data.RecordType
 import com.worktracker.domain.DayCell
 import com.worktracker.domain.DayStatus
+import com.worktracker.domain.LeaveEngine
 import com.worktracker.domain.SummaryEngine
 import com.worktracker.util.Dates
 import com.worktracker.util.Format
@@ -43,6 +44,9 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val summary = remember(records, schedule, settings, config) {
         SummaryEngine.weekSummary(week, records, schedule, settings, config)
     }
+    val leave = remember(records, settings, today) {
+        LeaveEngine.summarise(records, settings, today)
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -54,6 +58,7 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
             subtitle = "${Format.shortDay(week.startEpochDay)} → ${Format.shortDay(week.endEpochDayExclusive - 1)}",
             s = summary
         )
+        LeaveCard(leave)
         Text("Days", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         cells.forEach { cell ->
             DayRow(

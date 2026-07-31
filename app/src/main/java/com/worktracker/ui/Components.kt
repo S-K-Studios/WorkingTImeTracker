@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.worktracker.domain.LeaveSummary
 import com.worktracker.domain.PeriodSummary
 import com.worktracker.util.Format
 
@@ -55,6 +56,25 @@ fun StatLine(label: String, value: String, bold: Boolean = false, negative: Bool
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             color = if (negative) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
         )
+    }
+}
+
+@Composable
+fun LeaveCard(leave: LeaveSummary, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Annual leave", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "Leave year: ${Format.shortDay(leave.yearRange.startEpochDay)} → " +
+                    Format.shortDay(leave.yearRange.endEpochDayExclusive - 1),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+            )
+            Spacer(Modifier.height(4.dp))
+            StatLine("Entitlement", Format.days(leave.entitlementDays))
+            StatLine("Taken", "${Format.days(leave.takenDays.toDouble())} (${Format.hours(leave.takenHours)})")
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            StatLine("Remaining", Format.days(leave.remainingDays), bold = true)
+        }
     }
 }
 

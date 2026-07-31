@@ -54,6 +54,7 @@ fun SettingsScreen(vm: AppViewModel) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
         ScheduleCard(schedule, onSave = vm::updateSchedule)
+        LeaveSettingsCard(settings, onSave = vm::updatePaySettings)
         PaySettingsCard(settings, onSave = vm::updatePaySettings)
         RateTablesCard(config, onSave = vm::updateTaxConfig, onReset = vm::resetTaxConfig)
 
@@ -98,6 +99,51 @@ private fun ScheduleCard(schedule: WeeklySchedule, onSave: (WeeklySchedule) -> U
                 onClick = { onSave(WeeklySchedule(fields.map { it.value.toDoubleOrNull() ?: 0.0 })) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save schedule") }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LeaveSettingsCard(settings: PaySettings, onSave: (PaySettings) -> Unit) {
+    var days by remember(settings) { mutableStateOf(Format.plain(settings.leaveEntitlementDays)) }
+    var month by remember(settings) { mutableStateOf(settings.leaveYearStartMonth.toString()) }
+    var day by remember(settings) { mutableStateOf(settings.leaveYearStartDay.toString()) }
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Annual leave", fontWeight = FontWeight.Bold)
+            Text("Statutory minimum is 5.6 weeks (28 days for a 5-day week).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            OutlinedTextField(
+                value = days, onValueChange = { days = it.filter { c -> c.isDigit() || c == '.' } },
+                label = { Text("Entitlement (days per year)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = month, onValueChange = { month = it.filter { c -> c.isDigit() } },
+                    label = { Text("Year start month") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.width(160.dp)
+                )
+                OutlinedTextField(
+                    value = day, onValueChange = { day = it.filter { c -> c.isDigit() } },
+                    label = { Text("Day") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.width(120.dp)
+                )
+            }
+            Button(
+                onClick = {
+                    onSave(settings.copy(
+                        leaveEntitlementDays = days.toDoubleOrNull() ?: settings.leaveEntitlementDays,
+                        leaveYearStartMonth = (month.toIntOrNull() ?: 1).coerceIn(1, 12),
+                        leaveYearStartDay = (day.toIntOrNull() ?: 1).coerceIn(1, 31)
+                    ))
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Save leave settings") }
         }
     }
 }

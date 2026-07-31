@@ -58,7 +58,10 @@ class SettingsStore(context: Context) {
             prefs.getString(K_PEN_SCHEME, PensionScheme.NET_PAY_ARRANGEMENT.name)
                 ?: PensionScheme.NET_PAY_ARRANGEMENT.name
         ),
-        pensionPercent = getD(K_PEN_PCT, 5.0)
+        pensionPercent = getD(K_PEN_PCT, 5.0),
+        leaveEntitlementDays = getD(K_LEAVE_DAYS, 28.0),
+        leaveYearStartMonth = prefs.getInt(K_LEAVE_MONTH, 1),
+        leaveYearStartDay = prefs.getInt(K_LEAVE_DAY, 1)
     )
 
     fun updatePaySettings(s: PaySettings) {
@@ -68,6 +71,9 @@ class SettingsStore(context: Context) {
             .putString(K_CODE, s.taxCode)
             .putString(K_PEN_SCHEME, s.pensionScheme.name)
             .putString(K_PEN_PCT, s.pensionPercent.toString())
+            .putString(K_LEAVE_DAYS, s.leaveEntitlementDays.toString())
+            .putInt(K_LEAVE_MONTH, s.leaveYearStartMonth)
+            .putInt(K_LEAVE_DAY, s.leaveYearStartDay)
             .apply()
         _paySettings.value = s
     }
@@ -122,6 +128,9 @@ class SettingsStore(context: Context) {
         const val K_CODE = "tax_code"
         const val K_PEN_SCHEME = "pension_scheme"
         const val K_PEN_PCT = "pension_percent"
+        const val K_LEAVE_DAYS = "leave_days"
+        const val K_LEAVE_MONTH = "leave_month"
+        const val K_LEAVE_DAY = "leave_day"
 
         const val K_TY_LABEL = "ty_label"
         const val K_TY_PA = "ty_pa"

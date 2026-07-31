@@ -116,6 +116,8 @@ object SummaryEngine {
         }.sumOf { it.hours * rateFor(it.record, settings) }
 
         val ssp = sspForWeek(sickDays, schedule, settings, config)
+        // SSP is part of gross. Per gov.uk auto-enrolment qualifying earnings (Pensions Act 2008),
+        // statutory sick pay is included in the pension base, so pension is taken on gross incl. SSP.
         val gross = hoursGross + ssp
         val b = PayCalculator.forPeriod(gross, settings, config)
 

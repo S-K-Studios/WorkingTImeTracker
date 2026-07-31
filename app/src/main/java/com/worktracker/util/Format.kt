@@ -16,6 +16,9 @@ object Format {
     fun plain(v: Double): String =
         if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
 
+    /** "1 day" / "N days", dropping a trailing ".0". */
+    fun days(n: Double): String = "${plain(n)} " + if (n == 1.0) "day" else "days"
+
     /** Decimal hours as e.g. "7.5h" (drops a trailing ".0"). */
     fun hours(h: Double): String {
         val s = if (h == h.toLong().toDouble()) h.toLong().toString() else "%.2f".format(h)
