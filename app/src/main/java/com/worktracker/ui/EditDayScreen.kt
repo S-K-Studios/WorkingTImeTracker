@@ -80,13 +80,14 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
             FilterChip(type == RecordType.WORKED, { type = RecordType.WORKED }, { Text("Worked") })
             FilterChip(type == RecordType.ANNUAL_LEAVE, { type = RecordType.ANNUAL_LEAVE }, { Text("Annual leave") })
             FilterChip(type == RecordType.SICK, { type = RecordType.SICK }, { Text("Sick") })
+            FilterChip(type == RecordType.BANK_HOLIDAY, { type = RecordType.BANK_HOLIDAY }, { Text("Bank holiday") })
         }
 
-        if (type == RecordType.WORKED || type == RecordType.ANNUAL_LEAVE) {
+        if (type == RecordType.WORKED || type == RecordType.ANNUAL_LEAVE || type == RecordType.BANK_HOLIDAY) {
             OutlinedTextField(
                 value = hoursText,
                 onValueChange = { hoursText = it.filter { c -> c.isDigit() || c == '.' } },
-                label = { Text(if (type == RecordType.WORKED) "Hours worked" else "Leave hours (paid)") },
+                label = { Text(if (type == RecordType.WORKED) "Hours worked" else "Paid hours") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
             )

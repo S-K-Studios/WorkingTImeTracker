@@ -63,6 +63,8 @@ data class PaySettings(
     val taxCode: String = "1257L",
     val pensionScheme: PensionScheme = PensionScheme.NET_PAY_ARRANGEMENT,
     val pensionPercent: Double = 5.0,        // % of gross pay
+    /** Multiplier for hours worked beyond the day's scheduled hours. 1.0 = no overtime uplift. */
+    val overtimeMultiplier: Double = 1.0,
     // Annual leave entitlement. Statutory minimum is 5.6 weeks (28 days for a 5-day week).
     val leaveEntitlementDays: Double = 28.0,
     val leaveYearStartMonth: Int = 1,        // 1 = January

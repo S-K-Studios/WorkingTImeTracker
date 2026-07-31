@@ -90,6 +90,7 @@ fun SummaryCard(title: String, subtitle: String, s: PeriodSummary, modifier: Mod
             StatLine("Worked (confirmed)", Format.hours(s.workedHours))
             if (s.pendingHours > 0.0) StatLine("To confirm", Format.hours(s.pendingHours))
             if (s.annualLeaveHours > 0.0) StatLine("Annual leave", Format.hours(s.annualLeaveHours))
+            if (s.bankHolidayHours > 0.0) StatLine("Bank holiday", Format.hours(s.bankHolidayHours))
             if (s.sickDays > 0) StatLine("Sick days", s.sickDays.toString())
 
             HorizontalDivider(Modifier.padding(vertical = 4.dp))

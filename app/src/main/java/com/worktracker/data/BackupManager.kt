@@ -34,6 +34,7 @@ object BackupManager {
             put("taxCode", s.taxCode)
             put("pensionScheme", s.pensionScheme.name)
             put("pensionPercent", s.pensionPercent)
+            put("overtimeMultiplier", s.overtimeMultiplier)
             put("leaveEntitlementDays", s.leaveEntitlementDays)
             put("leaveYearStartMonth", s.leaveYearStartMonth)
             put("leaveYearStartDay", s.leaveYearStartDay)
@@ -86,6 +87,7 @@ object BackupManager {
                 pensionScheme = runCatching { PensionScheme.valueOf(o.optString("pensionScheme", d.pensionScheme.name)) }
                     .getOrDefault(d.pensionScheme),
                 pensionPercent = o.optDouble("pensionPercent", d.pensionPercent),
+                overtimeMultiplier = o.optDouble("overtimeMultiplier", d.overtimeMultiplier),
                 leaveEntitlementDays = o.optDouble("leaveEntitlementDays", d.leaveEntitlementDays),
                 leaveYearStartMonth = o.optInt("leaveYearStartMonth", d.leaveYearStartMonth),
                 leaveYearStartDay = o.optInt("leaveYearStartDay", d.leaveYearStartDay)

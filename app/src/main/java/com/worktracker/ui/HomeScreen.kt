@@ -60,6 +60,19 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         )
         LeaveCard(leave)
         Text("Days", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+        val pendingDays = cells.filter { it.status == DayStatus.WORKED_PENDING && it.expectedHours > 0.0 }
+        if (pendingDays.size > 1) {
+            FilledTonalButton(
+                onClick = {
+                    pendingDays.forEach {
+                        vm.upsert(DayRecord(it.epochDay, RecordType.WORKED.name, it.expectedHours, confirmed = true))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Confirm all ${pendingDays.size} scheduled days") }
+        }
+
         cells.forEach { cell ->
             DayRow(
                 cell = cell,
@@ -95,6 +108,7 @@ private fun DayRow(
         DayStatus.WORKED_PENDING -> "Expected ${Format.hours(cell.expectedHours)} · to confirm" to MaterialTheme.colorScheme.secondary
         DayStatus.ANNUAL_LEAVE -> "Annual leave (${Format.hours(cell.hours)})" to MaterialTheme.colorScheme.tertiary
         DayStatus.SICK -> "Sick" to MaterialTheme.colorScheme.tertiary
+        DayStatus.BANK_HOLIDAY -> "Bank holiday (${Format.hours(cell.hours)})" to MaterialTheme.colorScheme.tertiary
         DayStatus.REST -> "Rest day" to MaterialTheme.colorScheme.outline
     }
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {

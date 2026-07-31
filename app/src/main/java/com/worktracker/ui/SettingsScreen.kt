@@ -284,6 +284,7 @@ private fun PaySettingsCard(settings: PaySettings, onSave: (PaySettings) -> Unit
     var code by remember(settings) { mutableStateOf(settings.taxCode) }
     var scheme by remember(settings) { mutableStateOf(settings.pensionScheme) }
     var pct by remember(settings) { mutableStateOf(settings.pensionPercent.toString()) }
+    var ot by remember(settings) { mutableStateOf(Format.plain(settings.overtimeMultiplier)) }
     var schemeOpen by remember { mutableStateOf(false) }
 
     Card {
@@ -300,6 +301,13 @@ private fun PaySettingsCard(settings: PaySettings, onSave: (PaySettings) -> Unit
             OutlinedTextField(
                 value = code, onValueChange = { code = it.uppercase() },
                 label = { Text("Tax code") }, modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = ot, onValueChange = { ot = it.filter { c -> c.isDigit() || c == '.' } },
+                label = { Text("Overtime multiplier (1 = off, e.g. 1.5)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
             )
 
             ExposedDropdownMenuBox(expanded = schemeOpen, onExpandedChange = { schemeOpen = it }) {
@@ -335,7 +343,8 @@ private fun PaySettingsCard(settings: PaySettings, onSave: (PaySettings) -> Unit
                             hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
                             taxCode = code.ifBlank { "1257L" },
                             pensionScheme = scheme,
-                            pensionPercent = pct.toDoubleOrNull() ?: 0.0
+                            pensionPercent = pct.toDoubleOrNull() ?: 0.0,
+                            overtimeMultiplier = ot.toDoubleOrNull() ?: 1.0
                         )
                     )
                 },

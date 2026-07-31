@@ -118,6 +118,7 @@ private fun HistoryDayRow(cell: DayCell, rate: Double, onClick: () -> Unit) {
         DayStatus.WORKED_PENDING -> "Expected ${Format.hours(cell.expectedHours)} · to confirm"
         DayStatus.ANNUAL_LEAVE -> "Annual leave (${Format.hours(cell.hours)})"
         DayStatus.SICK -> "Sick"
+        DayStatus.BANK_HOLIDAY -> "Bank holiday (${Format.hours(cell.hours)})"
         DayStatus.REST -> "Rest day"
     }
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {

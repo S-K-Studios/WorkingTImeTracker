@@ -10,7 +10,7 @@ import com.worktracker.util.DayRange
 import com.worktracker.util.Dates
 import kotlin.math.min
 
-enum class DayStatus { WORKED_CONFIRMED, WORKED_PENDING, ANNUAL_LEAVE, SICK, REST }
+enum class DayStatus { WORKED_CONFIRMED, WORKED_PENDING, ANNUAL_LEAVE, SICK, BANK_HOLIDAY, REST }
 
 /** One day in a week view: its schedule expectation and what (if anything) was recorded. */
 data class DayCell(
@@ -25,6 +25,7 @@ data class PeriodSummary(
     val expectedHours: Double,
     val workedHours: Double,
     val annualLeaveHours: Double,
+    val bankHolidayHours: Double,
     val sickDays: Int,
     val pendingHours: Double,
     val gross: Double,
@@ -37,7 +38,7 @@ data class PeriodSummary(
     val totalDeductions: Double get() = incomeTax + nationalInsurance + pension
 
     companion object {
-        val EMPTY = PeriodSummary(0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        val EMPTY = PeriodSummary(0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     }
 }
 
@@ -57,6 +58,7 @@ object SummaryEngine {
                     expected, rec.hours, rec)
                 RecordType.ANNUAL_LEAVE -> DayCell(day, DayStatus.ANNUAL_LEAVE, expected, rec.hours, rec)
                 RecordType.SICK -> DayCell(day, DayStatus.SICK, expected, rec.hours, rec)
+                RecordType.BANK_HOLIDAY -> DayCell(day, DayStatus.BANK_HOLIDAY, expected, rec.hours, rec)
                 null -> if (expected > 0.0)
                     DayCell(day, DayStatus.WORKED_PENDING, expected, expected, null)
                 else
@@ -107,13 +109,25 @@ object SummaryEngine {
         val expected = cells.sumOf { it.expectedHours }
         val worked = cells.filter { it.status == DayStatus.WORKED_CONFIRMED }.sumOf { it.hours }
         val leave = cells.filter { it.status == DayStatus.ANNUAL_LEAVE }.sumOf { it.hours }
+        val bankHoliday = cells.filter { it.status == DayStatus.BANK_HOLIDAY }.sumOf { it.hours }
         val sickDays = cells.count { it.status == DayStatus.SICK }
         val pending = cells.filter { it.status == DayStatus.WORKED_PENDING }.sumOf { it.hours }
 
-        // Worked + annual leave both pay at the (normal) hourly rate.
-        val hoursGross = cells.filter {
-            it.status == DayStatus.WORKED_CONFIRMED || it.status == DayStatus.ANNUAL_LEAVE
-        }.sumOf { it.hours * rateFor(it.record, settings) }
+        val mult = settings.overtimeMultiplier
+        val hoursGross = cells.sumOf { c ->
+            val rate = rateFor(c.record, settings)
+            when (c.status) {
+                // Worked days: hours beyond the day's scheduled hours are paid at the overtime rate.
+                DayStatus.WORKED_CONFIRMED -> {
+                    val normal = minOf(c.hours, c.expectedHours)
+                    val overtime = (c.hours - c.expectedHours).coerceAtLeast(0.0)
+                    normal * rate + overtime * rate * mult
+                }
+                // Annual leave and bank holidays pay at the normal rate.
+                DayStatus.ANNUAL_LEAVE, DayStatus.BANK_HOLIDAY -> c.hours * rate
+                else -> 0.0
+            }
+        }
 
         val ssp = sspForWeek(sickDays, schedule, settings, config)
         // SSP is part of gross. Per gov.uk auto-enrolment qualifying earnings (Pensions Act 2008),
@@ -125,6 +139,7 @@ object SummaryEngine {
             expectedHours = expected,
             workedHours = worked,
             annualLeaveHours = leave,
+            bankHolidayHours = bankHoliday,
             sickDays = sickDays,
             pendingHours = pending,
             gross = b.gross,
@@ -161,6 +176,7 @@ object SummaryEngine {
         expectedHours = expectedHours + o.expectedHours,
         workedHours = workedHours + o.workedHours,
         annualLeaveHours = annualLeaveHours + o.annualLeaveHours,
+        bankHolidayHours = bankHolidayHours + o.bankHolidayHours,
         sickDays = sickDays + o.sickDays,
         pendingHours = pendingHours + o.pendingHours,
         gross = gross + o.gross,
