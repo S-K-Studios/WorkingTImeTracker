@@ -17,7 +17,7 @@ All figures are **estimates**, clearly labelled in-app, and every rate is **edit
 
 - **Income Tax** — non-cumulative basis, personal allowance from tax code (default `1257L`), 20/40/45% bands with allowance taper.
   - Tax codes handled: numeric + `L`/`M`/`N`/`T` suffix (e.g. `1257L`, `1100L`), emergency `X`/`W1`/`M1` suffixes, `BR`, `D0`, `D1`, `NT`, `0T`, and `K` codes.
-  - **Limitation:** Scottish (`S`) codes read the allowance but apply rest-of-UK bands — not the Scottish bands. Welsh (`C`) codes are correct (rates match England).
+  - **Out of scope (by decision):** Scottish (`S`) codes are not band-accurate — they read the allowance but apply rest-of-UK bands. Scottish tax is intentionally not supported and is not planned. Welsh (`C`) codes are correct (rates match England).
 - **National Insurance** — Class 1 employee, weekly thresholds (£242 PT / £967 UEL), 8% / 2%.
 - **Pension** — % of pay, with Net pay arrangement / Relief at source / Salary sacrifice handled correctly for tax and NI.
 - **Annual leave** — paid at the normal rate ([gov.uk holiday pay](https://www.gov.uk/holiday-entitlement-rights/holiday-pay-the-basics)).
