@@ -1,25 +1,18 @@
 package com.worktracker.ui
 
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,12 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.worktracker.domain.DayCell
 import com.worktracker.domain.DayStatus
 import com.worktracker.domain.SummaryEngine
+import com.worktracker.ui.theme.LocalIos
 import com.worktracker.util.CsvExport
 import com.worktracker.util.DayRange
 import com.worktracker.util.Dates
@@ -43,6 +35,7 @@ import com.worktracker.util.Format
 
 @Composable
 fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
+    val ios = LocalIos.current
     val context = LocalContext.current
     val records by vm.records.collectAsStateWithLifecycle()
     val settings by vm.paySettings.collectAsStateWithLifecycle()
@@ -61,75 +54,63 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         else SummaryEngine.weekSummary(range, records, schedule, settings, config)
     }
     val byDay = remember(records) { records.associateBy { it.epochDay } }
+    val periodLabel = if (monthly) Format.month(range.startEpochDay)
+    else "${Format.shortDay(range.startEpochDay)} – ${Format.shortDay(range.endEpochDayExclusive - 1)}"
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val cells = if (monthly)
+        SummaryEngine.buildCells(range.days(), byDay, schedule)
+            .filter { it.status != DayStatus.REST && it.status != DayStatus.WORKED_PENDING }
+    else
+        SummaryEngine.buildCells(range.days(), byDay, schedule)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!monthly, { monthly = false; offset = 0 }, { Text("Weekly") })
-            FilterChip(monthly, { monthly = true; offset = 0 }, { Text("Monthly") })
+    IosScreen(title = "History") {
+        ContentPadding {
+            SegmentedControl(listOf("Weekly", "Monthly"), if (monthly) 1 else 0) {
+                monthly = it == 1; offset = 0
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // Period navigator
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous", tint = ios.blue,
+                modifier = Modifier.clickable { offset-- }.padding(8.dp))
+            Text(periodLabel, style = MaterialTheme.typography.titleMedium, color = ios.label)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next",
+                tint = if (offset < 0) ios.blue else ios.tertiaryLabel,
+                modifier = Modifier.clickable(enabled = offset < 0) { offset++ }.padding(8.dp))
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(onClick = { offset-- }) { Icon(Icons.Filled.ChevronLeft, "Previous") }
-            Text(
-                if (monthly) Format.month(range.startEpochDay)
-                else "${Format.shortDay(range.startEpochDay)} → ${Format.shortDay(range.endEpochDayExclusive - 1)}",
-                style = MaterialTheme.typography.titleSmall
-            )
-            IconButton(onClick = { offset++ }, enabled = offset < 0) { Icon(Icons.Filled.ChevronRight, "Next") }
-        }
+        SummarySection(header = "Summary", footer = null, s = summary)
 
-        SummaryCard(if (monthly) "Month" else "Week", "", summary)
-
-        OutlinedButton(
-            onClick = {
+        InsetGroup(rows = listOf {
+            NavRow("Export all to CSV", titleColor = ios.blue, showChevron = false, onClick = {
                 val uri = CsvExport.writeCsv(context, records, schedule, settings, config)
                 context.startActivity(Intent.createChooser(CsvExport.shareIntent(uri), "Export CSV"))
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Filled.Share, contentDescription = null)
-            Text("  Export all to CSV")
-        }
-
-        Text("Days", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-
-        val cells = if (monthly)
-            SummaryEngine.buildCells(range.days(), byDay, schedule)
-                .filter { it.status != DayStatus.REST && it.status != DayStatus.WORKED_PENDING }
-        else
-            SummaryEngine.buildCells(range.days(), byDay, schedule)
+            })
+        })
 
         if (cells.isEmpty()) {
-            Text("Nothing recorded in this period.", color = MaterialTheme.colorScheme.outline)
+            SectionFooter("Nothing recorded in this period.")
         } else {
-            cells.forEach { cell -> HistoryDayRow(cell, SummaryEngine.rateFor(cell.record, settings)) { onEdit(cell.epochDay) } }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HistoryDayRow(cell: DayCell, rate: Double, onClick: () -> Unit) {
-    val label = when (cell.status) {
-        DayStatus.WORKED_CONFIRMED -> "Worked ${Format.hours(cell.hours)}"
-        DayStatus.WORKED_PENDING -> "Expected ${Format.hours(cell.expectedHours)} · to confirm"
-        DayStatus.ANNUAL_LEAVE -> "Annual leave (${Format.hours(cell.hours)})"
-        DayStatus.SICK -> "Sick"
-        DayStatus.BANK_HOLIDAY -> "Bank holiday (${Format.hours(cell.hours)})"
-        DayStatus.REST -> "Rest day"
-    }
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier) {
-                Text(Format.shortDay(cell.epochDay), fontWeight = FontWeight.Bold)
-                Text(label, style = MaterialTheme.typography.bodySmall)
-            }
-            if (cell.status == DayStatus.WORKED_CONFIRMED)
-                Text(Format.money(cell.hours * rate), fontWeight = FontWeight.Bold)
+            InsetGroup(
+                header = "Days",
+                rows = cells.map { cell ->
+                    {
+                        DayRowContent(
+                            cell = cell,
+                            isToday = cell.epochDay == today,
+                            rate = SummaryEngine.rateFor(cell.record, settings),
+                            onClick = { onEdit(cell.epochDay) },
+                            onConfirm = null
+                        )
+                    }
+                }
+            )
         }
     }
 }

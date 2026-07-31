@@ -1,106 +1,121 @@
 package com.worktracker.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
+import com.worktracker.domain.DayCell
+import com.worktracker.domain.DayStatus
 import com.worktracker.domain.LeaveSummary
 import com.worktracker.domain.PeriodSummary
+import com.worktracker.ui.theme.LocalIos
 import com.worktracker.util.Format
 
 @Composable
-fun EstimateBanner(taxYearLabel: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+fun statusFor(cell: DayCell): Pair<String, Color> {
+    val ios = LocalIos.current
+    return when (cell.status) {
+        DayStatus.WORKED_CONFIRMED -> "Worked ${Format.hours(cell.hours)}" to ios.green
+        DayStatus.WORKED_PENDING -> "Expected ${Format.hours(cell.expectedHours)}" to ios.orange
+        DayStatus.ANNUAL_LEAVE -> "Annual leave · ${Format.hours(cell.hours)}" to ios.blue
+        DayStatus.SICK -> "Sick" to ios.red
+        DayStatus.BANK_HOLIDAY -> "Bank holiday · ${Format.hours(cell.hours)}" to ios.purple
+        DayStatus.REST -> "Rest day" to ios.secondaryLabel
+    }
+}
+
+/** One day as a row inside an [InsetGroup]. */
+@Composable
+fun DayRowContent(
+    cell: DayCell,
+    isToday: Boolean,
+    rate: Double,
+    onClick: () -> Unit,
+    onConfirm: (() -> Unit)? = null
+) {
+    val ios = LocalIos.current
+    val (status, statusColor) = statusFor(cell)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
+            .heightIn(min = 54.dp).padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Filled.Info, contentDescription = null)
+        Column(Modifier.weight(1f)) {
             Text(
-                "Tax, NI, holiday & sick pay are estimates ($taxYearLabel rates), not a payslip. " +
-                    "Real figures depend on your live tax code and payroll history.",
-                style = MaterialTheme.typography.bodySmall
+                buildAnnotatedString {
+                    append(Format.shortDay(cell.epochDay))
+                    if (isToday) withStyle(SpanStyle(color = ios.blue, fontWeight = FontWeight.SemiBold)) { append("  · Today") }
+                },
+                style = MaterialTheme.typography.bodyLarge, color = ios.label, fontWeight = FontWeight.Medium
             )
+            Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor)
+            if (cell.record?.note?.isNotBlank() == true) {
+                Text(cell.record.note, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+            }
         }
+        when {
+            cell.status == DayStatus.WORKED_PENDING && cell.expectedHours > 0.0 && onConfirm != null ->
+                Text("Confirm", style = MaterialTheme.typography.bodyLarge, color = ios.blue,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(onClick = onConfirm).padding(horizontal = 6.dp, vertical = 4.dp))
+            cell.status == DayStatus.WORKED_CONFIRMED ->
+                Text(Format.money(cell.hours * rate), style = MaterialTheme.typography.bodyLarge, color = ios.label)
+            else -> {}
+        }
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ios.tertiaryLabel)
     }
 }
 
+/** Pay summary as a grouped inset section. */
 @Composable
-fun StatLine(label: String, value: String, bold: Boolean = false, negative: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
-        Text(
-            (if (negative) "− " else "") + value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-            color = if (negative) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+fun SummarySection(header: String, footer: String?, s: PeriodSummary) {
+    val ios = LocalIos.current
+    val rows = buildList<@Composable () -> Unit> {
+        add { ValueRow("Expected", Format.hours(s.expectedHours)) }
+        add { ValueRow("Worked", Format.hours(s.workedHours), valueColor = ios.green) }
+        if (s.pendingHours > 0.0) add { ValueRow("To confirm", Format.hours(s.pendingHours), valueColor = ios.orange) }
+        if (s.annualLeaveHours > 0.0) add { ValueRow("Annual leave", Format.hours(s.annualLeaveHours)) }
+        if (s.bankHolidayHours > 0.0) add { ValueRow("Bank holiday", Format.hours(s.bankHolidayHours)) }
+        if (s.sickDays > 0) add { ValueRow("Sick days", s.sickDays.toString()) }
+        add { ValueRow("Gross pay", Format.money(s.gross)) }
+        if (s.ssp > 0.0) add { ValueRow("   including SSP", Format.money(s.ssp)) }
+        add { ValueRow("Income Tax", "− ${Format.money(s.incomeTax)}", valueColor = ios.red) }
+        add { ValueRow("National Insurance", "− ${Format.money(s.nationalInsurance)}", valueColor = ios.red) }
+        if (s.pension > 0.0) add { ValueRow("Pension", "− ${Format.money(s.pension)}", valueColor = ios.red) }
+        add { ValueRow("Take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
+    }
+    InsetGroup(header = header, footer = footer, rows = rows)
+}
+
+@Composable
+fun LeaveSection(leave: LeaveSummary) {
+    InsetGroup(
+        header = "Annual leave",
+        footer = "Leave year ${Format.shortDay(leave.yearRange.startEpochDay)} – ${Format.shortDay(leave.yearRange.endEpochDayExclusive - 1)}",
+        rows = listOf(
+            { ValueRow("Entitlement", Format.days(leave.entitlementDays)) },
+            { ValueRow("Taken", "${Format.days(leave.takenDays.toDouble())} · ${Format.hours(leave.takenHours)}") },
+            { ValueRow("Remaining", Format.days(leave.remainingDays), bold = true) }
         )
-    }
-}
-
-@Composable
-fun LeaveCard(leave: LeaveSummary, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Annual leave", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                "Leave year: ${Format.shortDay(leave.yearRange.startEpochDay)} → " +
-                    Format.shortDay(leave.yearRange.endEpochDayExclusive - 1),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
-            )
-            Spacer(Modifier.height(4.dp))
-            StatLine("Entitlement", Format.days(leave.entitlementDays))
-            StatLine("Taken", "${Format.days(leave.takenDays.toDouble())} (${Format.hours(leave.takenHours)})")
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            StatLine("Remaining", Format.days(leave.remainingDays), bold = true)
-        }
-    }
-}
-
-@Composable
-fun SummaryCard(title: String, subtitle: String, s: PeriodSummary, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-            Spacer(Modifier.height(4.dp))
-
-            StatLine("Expected hours", Format.hours(s.expectedHours))
-            StatLine("Worked (confirmed)", Format.hours(s.workedHours))
-            if (s.pendingHours > 0.0) StatLine("To confirm", Format.hours(s.pendingHours))
-            if (s.annualLeaveHours > 0.0) StatLine("Annual leave", Format.hours(s.annualLeaveHours))
-            if (s.bankHolidayHours > 0.0) StatLine("Bank holiday", Format.hours(s.bankHolidayHours))
-            if (s.sickDays > 0) StatLine("Sick days", s.sickDays.toString())
-
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            StatLine("Gross pay", Format.money(s.gross))
-            if (s.ssp > 0.0) StatLine("  incl. SSP", Format.money(s.ssp))
-            StatLine("Income Tax", Format.money(s.incomeTax), negative = true)
-            StatLine("National Insurance", Format.money(s.nationalInsurance), negative = true)
-            if (s.pension > 0.0) StatLine("Pension", Format.money(s.pension), negative = true)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            StatLine("Take-home", Format.money(s.takeHome), bold = true)
-        }
-    }
+    )
 }

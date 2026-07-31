@@ -6,18 +6,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccessTimeFilled
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import com.worktracker.ui.theme.LocalIos
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -45,8 +51,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
-    data object Home : Dest("home", "Track", Icons.Filled.Schedule)
-    data object History : Dest("history", "History", Icons.Filled.List)
+    data object Home : Dest("home", "Track", Icons.Filled.AccessTimeFilled)
+    data object History : Dest("history", "History", Icons.AutoMirrored.Filled.List)
     data object Settings : Dest("settings", "Settings", Icons.Filled.Settings)
 }
 
@@ -71,25 +77,37 @@ private fun AppRoot() {
         com.worktracker.notify.ReminderScheduler.apply(context, vm.reminders.value)
     }
 
+    val ios = LocalIos.current
     Scaffold(
+        containerColor = ios.groupedBackground,
         bottomBar = {
             val backStack by nav.currentBackStackEntryAsState()
             val current = backStack?.destination
-            NavigationBar {
-                tabs.forEach { dest ->
-                    val selected = current?.hierarchy?.any { it.route == dest.route } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            nav.navigate(dest.route) {
-                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(dest.icon, contentDescription = dest.label) },
-                        label = { Text(dest.label) }
-                    )
+            Column {
+                HorizontalDivider(thickness = 0.5.dp, color = ios.separator)
+                NavigationBar(containerColor = ios.card, tonalElevation = 0.dp) {
+                    tabs.forEach { dest ->
+                        val selected = current?.hierarchy?.any { it.route == dest.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                nav.navigate(dest.route) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                            label = { Text(dest.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = ios.blue,
+                                selectedTextColor = ios.blue,
+                                unselectedIconColor = ios.secondaryLabel,
+                                unselectedTextColor = ios.secondaryLabel,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                    }
                 }
             }
         }

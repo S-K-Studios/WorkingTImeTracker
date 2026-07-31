@@ -1,22 +1,7 @@
 package com.worktracker.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,7 +17,10 @@ import com.worktracker.data.RecordType
 import com.worktracker.util.Dates
 import com.worktracker.util.Format
 
-@OptIn(ExperimentalLayoutApi::class)
+private val TYPE_ORDER = listOf(
+    RecordType.WORKED, RecordType.ANNUAL_LEAVE, RecordType.SICK, RecordType.BANK_HOLIDAY
+)
+
 @Composable
 fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
     val schedule by vm.schedule.collectAsStateWithLifecycle()
@@ -55,87 +42,72 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
             note = existing.note
             rateText = existing.rateOverride?.let { Format.plain(it) } ?: ""
         } else {
-            type = if (expected > 0.0) RecordType.WORKED else RecordType.WORKED
             hoursText = Format.plain(if (expected > 0.0) expected else 0.0)
         }
         loaded = true
     }
     if (!loaded) return
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(Format.day(epochDay), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        if (expected > 0.0) {
-            Text("Scheduled: ${Format.hours(expected)} expected", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline)
-        } else {
-            Text("Non-working day in your schedule", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline)
-        }
-
-        Text("Type", style = MaterialTheme.typography.bodyMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(type == RecordType.WORKED, { type = RecordType.WORKED }, { Text("Worked") })
-            FilterChip(type == RecordType.ANNUAL_LEAVE, { type = RecordType.ANNUAL_LEAVE }, { Text("Annual leave") })
-            FilterChip(type == RecordType.SICK, { type = RecordType.SICK }, { Text("Sick") })
-            FilterChip(type == RecordType.BANK_HOLIDAY, { type = RecordType.BANK_HOLIDAY }, { Text("Bank holiday") })
-        }
-
-        if (type == RecordType.WORKED || type == RecordType.ANNUAL_LEAVE || type == RecordType.BANK_HOLIDAY) {
-            OutlinedTextField(
-                value = hoursText,
-                onValueChange = { hoursText = it.filter { c -> c.isDigit() || c == '.' } },
-                label = { Text(if (type == RecordType.WORKED) "Hours worked" else "Paid hours") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        if (type == RecordType.SICK) {
-            Text("Sick pay is estimated as Statutory Sick Pay (2026/27), spread across your working days.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-        }
-        if (type == RecordType.WORKED) {
-            OutlinedTextField(
-                value = rateText,
-                onValueChange = { rateText = it.filter { c -> c.isDigit() || c == '.' } },
-                label = { Text("Hourly rate override (optional)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        OutlinedTextField(
-            value = note, onValueChange = { note = it },
-            label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth()
+    IosScreen(title = Format.day(epochDay)) {
+        SectionFooter(
+            if (expected > 0.0) "Scheduled: ${Format.hours(expected)} expected"
+            else "Non-working day in your schedule"
         )
+        Spacer(Modifier.height(6.dp))
 
-        Button(
-            onClick = {
-                val hours = when (type) {
-                    RecordType.SICK -> expected
-                    else -> hoursText.toDoubleOrNull() ?: 0.0
+        ContentPadding {
+            SegmentedControl(
+                listOf("Worked", "Leave", "Sick", "Bank hol."),
+                TYPE_ORDER.indexOf(type)
+            ) { type = TYPE_ORDER[it] }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        val fieldRows = buildList<@Composable () -> Unit> {
+            if (type != RecordType.SICK) {
+                add {
+                    FieldRow(
+                        if (type == RecordType.WORKED) "Hours worked" else "Paid hours",
+                        hoursText, { hoursText = it.filter { c -> c.isDigit() || c == '.' } },
+                        KeyboardType.Decimal
+                    )
                 }
+            }
+            if (type == RecordType.WORKED) {
+                add {
+                    FieldRow("Hourly rate override (optional)", rateText,
+                        { rateText = it.filter { c -> c.isDigit() || c == '.' } }, KeyboardType.Decimal)
+                }
+            }
+            add { FieldRow("Note (optional)", note, { note = it }) }
+        }
+        InsetGroup(rows = fieldRows)
+
+        if (type == RecordType.SICK) {
+            SectionFooter("Sick pay is estimated as Statutory Sick Pay (${vm.taxConfig.value.taxYearLabel}), spread across your working days.")
+        }
+
+        Spacer(Modifier.height(20.dp))
+        ContentPadding {
+            PrimaryButton("Save", onClick = {
+                val hours = if (type == RecordType.SICK) expected else hoursText.toDoubleOrNull() ?: 0.0
                 vm.upsert(
                     DayRecord(
-                        epochDay = epochDay,
-                        type = type.name,
-                        hours = hours,
-                        confirmed = true,
+                        epochDay = epochDay, type = type.name, hours = hours, confirmed = true,
                         note = note.trim(),
                         rateOverride = if (type == RecordType.WORKED) rateText.toDoubleOrNull() else null
                     )
                 )
                 onDone()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Save") }
-
-        if (hadRecord) {
-            OutlinedButton(onClick = { vm.clearDay(epochDay); onDone() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Clear this day")
-            }
+            })
         }
-        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+
+        Spacer(Modifier.height(10.dp))
+        if (hadRecord) {
+            ContentPadding { PlainButton("Clear this day", onClick = { vm.clearDay(epochDay); onDone() }, destructive = true) }
+            Spacer(Modifier.height(10.dp))
+        }
+        ContentPadding { PlainButton("Cancel", onClick = onDone) }
     }
 }

@@ -1,0 +1,302 @@
+package com.worktracker.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.worktracker.ui.theme.LocalIos
+
+/** A full screen with a grouped background and an iOS large title, scrolling vertically. */
+@Composable
+fun IosScreen(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val ios = LocalIos.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(ios.groupedBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 28.dp)
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.displaySmall,
+            color = ios.label,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp)
+        )
+        content()
+    }
+}
+
+@Composable
+fun SectionHeader(text: String) {
+    val ios = LocalIos.current
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = ios.secondaryLabel,
+        modifier = Modifier.padding(start = 32.dp, end = 20.dp, top = 18.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+fun SectionFooter(text: String) {
+    val ios = LocalIos.current
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = ios.secondaryLabel,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp)
+    )
+}
+
+/** The classic iOS grouped, rounded, inset container with hairline separators between rows. */
+@Composable
+fun InsetGroup(
+    modifier: Modifier = Modifier,
+    header: String? = null,
+    footer: String? = null,
+    rows: List<@Composable () -> Unit>
+) {
+    val ios = LocalIos.current
+    if (header != null) SectionHeader(header)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(ios.card)
+    ) {
+        rows.forEachIndexed { i, row ->
+            row()
+            if (i < rows.lastIndex) {
+                Box(
+                    Modifier
+                        .padding(start = 16.dp)
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(ios.separator)
+                )
+            }
+        }
+    }
+    if (footer != null) SectionFooter(footer)
+}
+
+/** A label + right-aligned value row (used for stats). */
+@Composable
+fun ValueRow(label: String, value: String, valueColor: Color? = null, bold: Boolean = false) {
+    val ios = LocalIos.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = ios.label,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
+        Spacer(Modifier.weight(1f).width(8.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge,
+            color = valueColor ?: ios.secondaryLabel,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+/** A tappable row with optional trailing value and a chevron. */
+@Composable
+fun NavRow(
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    valueColor: Color? = null,
+    titleColor: Color? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    showChevron: Boolean = true,
+    onClick: (() -> Unit)? = null
+) {
+    val ios = LocalIos.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 48.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor ?: ios.label)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+        }
+        if (trailing != null) trailing()
+        if (value != null) Text(value, style = MaterialTheme.typography.bodyLarge, color = valueColor ?: ios.secondaryLabel)
+        if (showChevron && onClick != null) {
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ios.tertiaryLabel)
+        }
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val ios = LocalIos.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = ios.label, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = ios.green,
+                checkedBorderColor = ios.green,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = ios.field,
+                uncheckedBorderColor = ios.separator
+            )
+        )
+    }
+}
+
+/** iOS segmented control. */
+@Composable
+fun SegmentedControl(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    val ios = LocalIos.current
+    Row(
+        modifier.clip(RoundedCornerShape(9.dp)).background(ios.field).padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        options.forEachIndexed { i, opt ->
+            val sel = i == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (sel) ios.card else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(opt, style = MaterialTheme.typography.bodyMedium, color = ios.label,
+                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val ios = LocalIos.current
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (enabled) ios.blue else ios.field)
+            .clickable(enabled = enabled, onClick = onClick)
+            .defaultMinSize(minHeight = 50.dp)
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) Color.White else ios.tertiaryLabel)
+    }
+}
+
+/** A borderless full-width text action (optionally destructive/red). */
+@Composable
+fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, destructive: Boolean = false) {
+    val ios = LocalIos.current
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(ios.card)
+            .clickable(onClick = onClick)
+            .defaultMinSize(minHeight = 50.dp)
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge,
+            color = if (destructive) ios.red else ios.blue, fontWeight = FontWeight.Normal)
+    }
+}
+
+/** iOS-style rounded filled text field. */
+@Composable
+fun IosField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true
+) {
+    val ios = LocalIos.current
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = singleLine,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = ios.label),
+        cursorBrush = SolidColor(ios.blue),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        modifier = modifier,
+        decorationBox = { inner ->
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp)).background(ios.field)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = ios.tertiaryLabel)
+                inner()
+            }
+        }
+    )
+}
+
+/** A titled field row used inside forms: label above a full-width field. */
+@Composable
+fun FieldRow(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    val ios = LocalIos.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel,
+            modifier = Modifier.padding(bottom = 6.dp))
+        IosField(value, onValueChange, label, Modifier.fillMaxWidth(), keyboardType)
+    }
+}
+
+@Composable
+fun ContentPadding(content: @Composable () -> Unit) {
+    Box(Modifier.padding(horizontal = 16.dp)) { content() }
+}
