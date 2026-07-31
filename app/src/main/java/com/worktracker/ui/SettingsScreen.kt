@@ -33,6 +33,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.width
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.pay.PayFrequency
 import com.worktracker.pay.PaySettings
@@ -57,6 +64,7 @@ fun SettingsScreen(vm: AppViewModel) {
         LeaveSettingsCard(settings, onSave = vm::updatePaySettings)
         PaySettingsCard(settings, onSave = vm::updatePaySettings)
         RateTablesCard(config, onSave = vm::updateTaxConfig, onReset = vm::resetTaxConfig)
+        BackupCard(vm)
 
         Card {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -100,6 +108,65 @@ private fun ScheduleCard(schedule: WeeklySchedule, onSave: (WeeklySchedule) -> U
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save schedule") }
         }
+    }
+}
+
+@Composable
+private fun BackupCard(vm: AppViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirmUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    fun toast(msg: String) = android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                val json = vm.buildBackupJson()
+                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+            }.onSuccess { toast("Backup saved") }.onFailure { toast("Backup failed") }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) confirmUri = uri }
+
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Backup & restore", fontWeight = FontWeight.Bold)
+            Text("Save all your data to a JSON file you control, or restore it on a new phone. " +
+                "Restoring replaces everything currently in the app.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            Button(onClick = { exportLauncher.launch("worktracker_backup.json") },
+                modifier = Modifier.fillMaxWidth()) { Text("Back up (export JSON)") }
+            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                modifier = Modifier.fillMaxWidth()) { Text("Restore (import JSON)") }
+        }
+    }
+
+    if (confirmUri != null) {
+        AlertDialog(
+            onDismissRequest = { confirmUri = null },
+            title = { Text("Restore backup?") },
+            text = { Text("This replaces all data currently in the app with the backup file. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = confirmUri!!; confirmUri = null
+                    scope.launch {
+                        runCatching {
+                            val json = context.contentResolver.openInputStream(uri)
+                                ?.bufferedReader()?.use { it.readText() } ?: error("empty")
+                            vm.restoreFromJson(json)
+                        }.onSuccess { toast("Data restored") }
+                            .onFailure { toast("Restore failed: invalid file") }
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { confirmUri = null }) { Text("Cancel") } }
+        )
     }
 }
 
@@ -153,7 +220,6 @@ private fun LeaveSettingsCard(settings: PaySettings, onSave: (PaySettings) -> Un
 private fun PaySettingsCard(settings: PaySettings, onSave: (PaySettings) -> Unit) {
     var rate by remember(settings) { mutableStateOf(settings.hourlyRate.toString()) }
     var code by remember(settings) { mutableStateOf(settings.taxCode) }
-    var freq by remember(settings) { mutableStateOf(settings.payFrequency) }
     var scheme by remember(settings) { mutableStateOf(settings.pensionScheme) }
     var pct by remember(settings) { mutableStateOf(settings.pensionPercent.toString()) }
     var schemeOpen by remember { mutableStateOf(false) }
@@ -168,14 +234,6 @@ private fun PaySettingsCard(settings: PaySettings, onSave: (PaySettings) -> Unit
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
             )
-
-            Text("Pay frequency", style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = freq == PayFrequency.WEEKLY,
-                    onClick = { freq = PayFrequency.WEEKLY }, label = { Text("Weekly") })
-                FilterChip(selected = freq == PayFrequency.MONTHLY,
-                    onClick = { freq = PayFrequency.MONTHLY }, label = { Text("Monthly") })
-            }
 
             OutlinedTextField(
                 value = code, onValueChange = { code = it.uppercase() },
@@ -214,7 +272,6 @@ private fun PaySettingsCard(settings: PaySettings, onSave: (PaySettings) -> Unit
                         settings.copy(
                             hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
                             taxCode = code.ifBlank { "1257L" },
-                            payFrequency = freq,
                             pensionScheme = scheme,
                             pensionPercent = pct.toDoubleOrNull() ?: 0.0
                         )

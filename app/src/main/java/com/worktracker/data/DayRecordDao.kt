@@ -18,6 +18,15 @@ interface DayRecordDao {
     @Query("SELECT * FROM day_records WHERE epochDay = :epochDay")
     suspend fun getByDay(epochDay: Long): DayRecord?
 
+    @Query("SELECT * FROM day_records")
+    suspend fun getAllOnce(): List<DayRecord>
+
+    @Query("DELETE FROM day_records")
+    suspend fun clear()
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertAll(records: List<DayRecord>)
+
     @Upsert
     suspend fun upsert(record: DayRecord)
 

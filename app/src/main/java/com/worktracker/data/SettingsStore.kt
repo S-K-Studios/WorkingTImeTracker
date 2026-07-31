@@ -50,9 +50,8 @@ class SettingsStore(context: Context) {
 
     private fun readPaySettings() = PaySettings(
         hourlyRate = getD(K_RATE, 12.21),
-        payFrequency = PayFrequency.valueOf(
-            prefs.getString(K_FREQ, PayFrequency.WEEKLY.name) ?: PayFrequency.WEEKLY.name
-        ),
+        // Pay periods are weekly throughout the app; the setting is fixed to weekly.
+        payFrequency = PayFrequency.WEEKLY,
         taxCode = prefs.getString(K_CODE, "1257L") ?: "1257L",
         pensionScheme = PensionScheme.valueOf(
             prefs.getString(K_PEN_SCHEME, PensionScheme.NET_PAY_ARRANGEMENT.name)

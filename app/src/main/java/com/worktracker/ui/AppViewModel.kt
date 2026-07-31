@@ -29,6 +29,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun upsert(record: DayRecord) = viewModelScope.launch { repo.upsert(record) }
     fun clearDay(epochDay: Long) = viewModelScope.launch { repo.deleteDay(epochDay) }
 
+    suspend fun buildBackupJson(): String =
+        com.worktracker.data.BackupManager.export(repo.snapshot())
+
+    suspend fun restoreFromJson(json: String) =
+        repo.restore(com.worktracker.data.BackupManager.import(json))
+
     fun updatePaySettings(s: PaySettings) = repo.settings.updatePaySettings(s)
     fun updateTaxConfig(c: TaxYearConfig) = repo.settings.updateTaxConfig(c)
     fun resetTaxConfig() = repo.settings.resetTaxConfigToDefaults()

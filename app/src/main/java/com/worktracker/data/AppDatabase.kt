@@ -19,8 +19,10 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "worktracker.db"
                 )
-                    // Pre-release: schema changed from the shift model; wipe rather than migrate.
-                    .fallbackToDestructiveMigration()
+                    // v2 is the baseline. Future schema changes must add a Migration here so
+                    // user data is preserved (no destructive fallback). JSON backup/restore in
+                    // Settings is the user-facing safety net on top of this.
+                    // .addMigrations(MIGRATION_2_3, ...)
                     .build().also { INSTANCE = it }
             }
     }

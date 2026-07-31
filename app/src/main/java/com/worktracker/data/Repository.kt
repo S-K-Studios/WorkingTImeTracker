@@ -17,6 +17,23 @@ class Repository private constructor(
     suspend fun upsert(record: DayRecord) = dao.upsert(record)
     suspend fun deleteDay(epochDay: Long) = dao.deleteByDay(epochDay)
 
+    /** Gather everything for a backup. */
+    suspend fun snapshot(): BackupManager.Snapshot = BackupManager.Snapshot(
+        records = dao.getAllOnce(),
+        settings = settings.paySettings.value,
+        config = settings.taxConfig.value,
+        schedule = settings.schedule.value
+    )
+
+    /** Replace all data with a restored backup. */
+    suspend fun restore(snapshot: BackupManager.Snapshot) {
+        settings.updatePaySettings(snapshot.settings)
+        settings.updateTaxConfig(snapshot.config)
+        settings.updateSchedule(snapshot.schedule)
+        dao.clear()
+        dao.insertAll(snapshot.records)
+    }
+
     companion object {
         @Volatile private var INSTANCE: Repository? = null
 
