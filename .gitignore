@@ -13,3 +13,9 @@ build/
 
 # Local IDE/agent settings
 .claude/settings.local.json
+
+# Signing (keep private, never commit)
+*.jks
+*.keystore
+keystore.properties
+*.apk
