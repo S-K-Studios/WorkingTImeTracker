@@ -26,7 +26,9 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val today = Dates.today()
     val week = remember(today) { Dates.weekOf(today) }
     val byDay = remember(records) { records.associateBy { it.epochDay } }
-    val cells = remember(records, schedule) { SummaryEngine.buildCells(week.days(), byDay, schedule) }
+    val cells = remember(records, schedule, settings) {
+        SummaryEngine.buildCells(week.days(), byDay, schedule, settings.workStartEpochDay)
+    }
     val summary = remember(records, schedule, settings, config) {
         SummaryEngine.weekSummary(week, records, schedule, settings, config)
     }

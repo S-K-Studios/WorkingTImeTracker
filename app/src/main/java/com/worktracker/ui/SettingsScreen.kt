@@ -44,6 +44,7 @@ fun SettingsScreen(vm: AppViewModel) {
     val schedule by vm.schedule.collectAsStateWithLifecycle()
 
     IosScreen(title = "Settings") {
+        StartDateSection(settings, vm::updatePaySettings)
         ScheduleSection(schedule, vm::updateSchedule)
         PaySection(settings, vm::updatePaySettings)
         LeaveSettingsSection(settings, vm::updatePaySettings)
@@ -56,6 +57,29 @@ fun SettingsScreen(vm: AppViewModel) {
                 "${config.taxYearLabel} rates."
         )
     }
+}
+
+@Composable
+private fun StartDateSection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
+    val ios = LocalIos.current
+    val context = LocalContext.current
+    val start = settings.workStartEpochDay
+    fun openPicker() {
+        val base = if (start > 0L) java.time.LocalDate.ofEpochDay(start) else java.time.LocalDate.now()
+        android.app.DatePickerDialog(
+            context,
+            { _, y, m, d -> onSave(settings.copy(workStartEpochDay = java.time.LocalDate.of(y, m + 1, d).toEpochDay())) },
+            base.year, base.monthValue - 1, base.dayOfMonth
+        ).show()
+    }
+    InsetGroup(
+        header = "Employment",
+        footer = "Days before your start date aren't pre-filled from the schedule, so past years stay empty.",
+        rows = buildList<@Composable () -> Unit> {
+            add { NavRow("Work start date", value = if (start > 0L) Format.day(start) else "Not set", onClick = ::openPicker) }
+            if (start > 0L) add { NavRow("Clear start date", titleColor = ios.red, showChevron = false) { onSave(settings.copy(workStartEpochDay = 0L)) } }
+        }
+    )
 }
 
 @Composable
@@ -307,17 +331,6 @@ private fun InlineFieldRow(
         Spacer(Modifier.width(10.dp))
         IosField(value, onChange, "", Modifier.width(120.dp), keyboardType)
     }
-}
-
-@Composable
-private fun SelectionRow(title: String, selected: Boolean, onClick: () -> Unit) {
-    val ios = LocalIos.current
-    NavRow(
-        title = title,
-        showChevron = false,
-        onClick = onClick,
-        trailing = { if (selected) Icon(Icons.Filled.Check, null, tint = ios.blue) }
-    )
 }
 
 private fun num(s: String) = s.filter { it.isDigit() || it == '.' }

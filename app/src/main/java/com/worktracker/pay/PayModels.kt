@@ -65,6 +65,9 @@ data class PaySettings(
     val pensionPercent: Double = 5.0,        // % of gross pay
     /** Multiplier for hours worked beyond the day's scheduled hours. 1.0 = no overtime uplift. */
     val overtimeMultiplier: Double = 1.0,
+    /** Employment start date as an epoch-day. 0 = not set (no restriction). Days before it are
+     *  not pre-filled from the schedule, so past years stay empty. */
+    val workStartEpochDay: Long = 0L,
     // Annual leave entitlement. Statutory minimum is 5.6 weeks (28 days for a 5-day week).
     val leaveEntitlementDays: Double = 28.0,
     val leaveYearStartMonth: Int = 1,        // 1 = January

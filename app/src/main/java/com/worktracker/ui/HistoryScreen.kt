@@ -19,7 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,8 +44,10 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val config by vm.taxConfig.collectAsStateWithLifecycle()
     val schedule by vm.schedule.collectAsStateWithLifecycle()
 
-    var monthly by remember { mutableStateOf(false) }
-    var offset by remember { mutableIntStateOf(0) }
+    // rememberSaveable so the viewed period survives navigating to a day and back
+    // (editing a past day keeps you on that week/month instead of snapping to today).
+    var monthly by rememberSaveable { mutableStateOf(false) }
+    var offset by rememberSaveable { mutableIntStateOf(0) }
     val today = Dates.today()
 
     val range: DayRange = remember(monthly, offset) {
@@ -58,10 +62,10 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     else "${Format.shortDay(range.startEpochDay)} – ${Format.shortDay(range.endEpochDayExclusive - 1)}"
 
     val cells = if (monthly)
-        SummaryEngine.buildCells(range.days(), byDay, schedule)
+        SummaryEngine.buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
             .filter { it.status != DayStatus.REST && it.status != DayStatus.WORKED_PENDING }
     else
-        SummaryEngine.buildCells(range.days(), byDay, schedule)
+        SummaryEngine.buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
 
     IosScreen(title = "History") {
         ContentPadding {
@@ -73,16 +77,20 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
 
         // Period navigator
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous", tint = ios.blue,
                 modifier = Modifier.clickable { offset-- }.padding(8.dp))
-            Text(periodLabel, style = MaterialTheme.typography.titleMedium, color = ios.label)
+            Text(periodLabel, style = MaterialTheme.typography.titleMedium, color = ios.label,
+                textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next",
                 tint = if (offset < 0) ios.blue else ios.tertiaryLabel,
                 modifier = Modifier.clickable(enabled = offset < 0) { offset++ }.padding(8.dp))
+            if (offset != 0) {
+                Text("Today", style = MaterialTheme.typography.bodyLarge, color = ios.blue,
+                    modifier = Modifier.clickable { offset = 0 }.padding(start = 4.dp, top = 6.dp, bottom = 6.dp, end = 4.dp))
+            }
         }
 
         SummarySection(header = "Summary", footer = null, s = summary)

@@ -18,8 +18,17 @@ import com.worktracker.util.Dates
 import com.worktracker.util.Format
 
 private val TYPE_ORDER = listOf(
-    RecordType.WORKED, RecordType.ANNUAL_LEAVE, RecordType.SICK, RecordType.BANK_HOLIDAY
+    RecordType.WORKED, RecordType.ANNUAL_LEAVE, RecordType.SICK,
+    RecordType.BANK_HOLIDAY, RecordType.INDUCTION
 )
+
+private fun typeLabel(t: RecordType) = when (t) {
+    RecordType.WORKED -> "Worked"
+    RecordType.ANNUAL_LEAVE -> "Annual leave"
+    RecordType.SICK -> "Sick"
+    RecordType.BANK_HOLIDAY -> "Bank holiday"
+    RecordType.INDUCTION -> "Induction"
+}
 
 @Composable
 fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
@@ -55,12 +64,10 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
 
-        ContentPadding {
-            SegmentedControl(
-                listOf("Worked", "Leave", "Sick", "Bank hol."),
-                TYPE_ORDER.indexOf(type)
-            ) { type = TYPE_ORDER[it] }
-        }
+        InsetGroup(
+            header = "Type",
+            rows = TYPE_ORDER.map { t -> { SelectionRow(typeLabel(t), t == type) { type = t } } }
+        )
 
         Spacer(Modifier.height(6.dp))
 

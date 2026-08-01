@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -163,6 +164,18 @@ fun NavRow(
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = ios.tertiaryLabel)
         }
     }
+}
+
+/** A row that shows a blue checkmark when [selected]; used for single-choice lists. */
+@Composable
+fun SelectionRow(title: String, selected: Boolean, onClick: () -> Unit) {
+    val ios = LocalIos.current
+    NavRow(
+        title = title,
+        showChevron = false,
+        onClick = onClick,
+        trailing = { if (selected) Icon(Icons.Filled.Check, null, tint = ios.blue) }
+    )
 }
 
 @Composable

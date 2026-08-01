@@ -39,6 +39,7 @@ fun statusFor(cell: DayCell): Pair<String, Color> {
         DayStatus.ANNUAL_LEAVE -> "Annual leave · ${Format.hours(cell.hours)}" to ios.blue
         DayStatus.SICK -> "Sick" to ios.red
         DayStatus.BANK_HOLIDAY -> "Bank holiday · ${Format.hours(cell.hours)}" to ios.purple
+        DayStatus.INDUCTION -> "Induction · ${Format.hours(cell.hours)}" to ios.green
         DayStatus.REST -> "Rest day" to ios.secondaryLabel
     }
 }
@@ -96,6 +97,7 @@ fun SummarySection(header: String, footer: String?, s: PeriodSummary) {
         if (s.pendingHours > 0.0) add { ValueRow("To confirm", Format.hours(s.pendingHours), valueColor = ios.orange) }
         if (s.annualLeaveHours > 0.0) add { ValueRow("Annual leave", Format.hours(s.annualLeaveHours)) }
         if (s.bankHolidayHours > 0.0) add { ValueRow("Bank holiday", Format.hours(s.bankHolidayHours)) }
+        if (s.inductionHours > 0.0) add { ValueRow("Induction", Format.hours(s.inductionHours)) }
         if (s.sickDays > 0) add { ValueRow("Sick days", s.sickDays.toString()) }
         add { ValueRow("Gross pay", Format.money(s.gross)) }
         if (s.ssp > 0.0) add { ValueRow("   including SSP", Format.money(s.ssp)) }

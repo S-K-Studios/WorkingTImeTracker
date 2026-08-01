@@ -3,7 +3,7 @@ package com.worktracker.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-enum class RecordType { WORKED, ANNUAL_LEAVE, SICK, BANK_HOLIDAY }
+enum class RecordType { WORKED, ANNUAL_LEAVE, SICK, BANK_HOLIDAY, INDUCTION }
 
 /**
  * What actually happened on a given day. One record per day, keyed by epoch-day

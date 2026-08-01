@@ -31,7 +31,7 @@ object CsvExport {
             val expected = schedule.expectedFor(Dates.mondayIndex(r.epochDay))
             val rate = SummaryEngine.rateFor(r, settings)
             val dayPay = when (r.recordType) {
-                RecordType.WORKED, RecordType.ANNUAL_LEAVE, RecordType.BANK_HOLIDAY -> r.hours * rate
+                RecordType.WORKED, RecordType.ANNUAL_LEAVE, RecordType.BANK_HOLIDAY, RecordType.INDUCTION -> r.hours * rate
                 RecordType.SICK -> 0.0 // SSP is computed weekly, not per day
             }
             sb.append(Format.iso(r.epochDay)).append(',')
@@ -57,6 +57,7 @@ object CsvExport {
         RecordType.ANNUAL_LEAVE -> "Annual leave"
         RecordType.SICK -> "Sick"
         RecordType.BANK_HOLIDAY -> "Bank holiday"
+        RecordType.INDUCTION -> "Induction"
     }
 
     private fun csvEscape(s: String): String =

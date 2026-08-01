@@ -10,7 +10,7 @@ import com.worktracker.util.DayRange
 import com.worktracker.util.Dates
 import kotlin.math.min
 
-enum class DayStatus { WORKED_CONFIRMED, WORKED_PENDING, ANNUAL_LEAVE, SICK, BANK_HOLIDAY, REST }
+enum class DayStatus { WORKED_CONFIRMED, WORKED_PENDING, ANNUAL_LEAVE, SICK, BANK_HOLIDAY, INDUCTION, REST }
 
 /** One day in a week view: its schedule expectation and what (if anything) was recorded. */
 data class DayCell(
@@ -26,6 +26,7 @@ data class PeriodSummary(
     val workedHours: Double,
     val annualLeaveHours: Double,
     val bankHolidayHours: Double,
+    val inductionHours: Double,
     val sickDays: Int,
     val pendingHours: Double,
     val gross: Double,
@@ -38,7 +39,7 @@ data class PeriodSummary(
     val totalDeductions: Double get() = incomeTax + nationalInsurance + pension
 
     companion object {
-        val EMPTY = PeriodSummary(0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        val EMPTY = PeriodSummary(0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     }
 }
 
@@ -47,10 +48,19 @@ object SummaryEngine {
     fun rateFor(record: DayRecord?, settings: PaySettings): Double =
         record?.rateOverride ?: settings.hourlyRate
 
-    /** Build the 7 day cells for a week (or any list of days), pre-filling from the schedule. */
-    fun buildCells(days: List<Long>, records: Map<Long, DayRecord>, schedule: WeeklySchedule): List<DayCell> =
+    /**
+     * Build day cells for a list of days, pre-filling from the schedule. Days before
+     * [workStartEpochDay] (when set, i.e. > 0) are not pre-filled — they carry no expectation.
+     */
+    fun buildCells(
+        days: List<Long>,
+        records: Map<Long, DayRecord>,
+        schedule: WeeklySchedule,
+        workStartEpochDay: Long = 0L
+    ): List<DayCell> =
         days.map { day ->
-            val expected = schedule.expectedFor(Dates.mondayIndex(day))
+            val beforeStart = workStartEpochDay > 0L && day < workStartEpochDay
+            val expected = if (beforeStart) 0.0 else schedule.expectedFor(Dates.mondayIndex(day))
             val rec = records[day]
             when (rec?.recordType) {
                 RecordType.WORKED -> DayCell(day,
@@ -59,6 +69,7 @@ object SummaryEngine {
                 RecordType.ANNUAL_LEAVE -> DayCell(day, DayStatus.ANNUAL_LEAVE, expected, rec.hours, rec)
                 RecordType.SICK -> DayCell(day, DayStatus.SICK, expected, rec.hours, rec)
                 RecordType.BANK_HOLIDAY -> DayCell(day, DayStatus.BANK_HOLIDAY, expected, rec.hours, rec)
+                RecordType.INDUCTION -> DayCell(day, DayStatus.INDUCTION, expected, rec.hours, rec)
                 null -> if (expected > 0.0)
                     DayCell(day, DayStatus.WORKED_PENDING, expected, expected, null)
                 else
@@ -74,7 +85,7 @@ object SummaryEngine {
         config: TaxYearConfig
     ): PeriodSummary {
         val byDay = allRecords.associateBy { it.epochDay }
-        val cells = buildCells(range.days(), byDay, schedule)
+        val cells = buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
         return payForWeek(cells, schedule, settings, config)
     }
 
@@ -93,7 +104,7 @@ object SummaryEngine {
         val weeks = range.days().groupBy { Dates.weekOf(it).startEpochDay }
         var acc = PeriodSummary.EMPTY
         for ((_, days) in weeks) {
-            val cells = buildCells(days, byDay, schedule)
+            val cells = buildCells(days, byDay, schedule, settings.workStartEpochDay)
             acc = acc + payForWeek(cells, schedule, settings, config)
         }
         return acc
@@ -110,6 +121,7 @@ object SummaryEngine {
         val worked = cells.filter { it.status == DayStatus.WORKED_CONFIRMED }.sumOf { it.hours }
         val leave = cells.filter { it.status == DayStatus.ANNUAL_LEAVE }.sumOf { it.hours }
         val bankHoliday = cells.filter { it.status == DayStatus.BANK_HOLIDAY }.sumOf { it.hours }
+        val induction = cells.filter { it.status == DayStatus.INDUCTION }.sumOf { it.hours }
         val sickDays = cells.count { it.status == DayStatus.SICK }
         val pending = cells.filter { it.status == DayStatus.WORKED_PENDING }.sumOf { it.hours }
 
@@ -123,8 +135,8 @@ object SummaryEngine {
                     val overtime = (c.hours - c.expectedHours).coerceAtLeast(0.0)
                     normal * rate + overtime * rate * mult
                 }
-                // Annual leave and bank holidays pay at the normal rate.
-                DayStatus.ANNUAL_LEAVE, DayStatus.BANK_HOLIDAY -> c.hours * rate
+                // Annual leave, bank holidays and induction pay at the normal rate.
+                DayStatus.ANNUAL_LEAVE, DayStatus.BANK_HOLIDAY, DayStatus.INDUCTION -> c.hours * rate
                 else -> 0.0
             }
         }
@@ -140,6 +152,7 @@ object SummaryEngine {
             workedHours = worked,
             annualLeaveHours = leave,
             bankHolidayHours = bankHoliday,
+            inductionHours = induction,
             sickDays = sickDays,
             pendingHours = pending,
             gross = b.gross,
@@ -177,6 +190,7 @@ object SummaryEngine {
         workedHours = workedHours + o.workedHours,
         annualLeaveHours = annualLeaveHours + o.annualLeaveHours,
         bankHolidayHours = bankHolidayHours + o.bankHolidayHours,
+        inductionHours = inductionHours + o.inductionHours,
         sickDays = sickDays + o.sickDays,
         pendingHours = pendingHours + o.pendingHours,
         gross = gross + o.gross,

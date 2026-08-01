@@ -30,8 +30,9 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val today = Dates.today()
         val mondayIndex = Dates.mondayIndex(today)
 
+        val started = settings.workStartEpochDay == 0L || today >= settings.workStartEpochDay
         // Daily: nudge to confirm today's hours if it's a working day and not yet confirmed.
-        if (rem.dailyConfirm && schedule.expectedFor(mondayIndex) > 0.0) {
+        if (rem.dailyConfirm && started && schedule.expectedFor(mondayIndex) > 0.0) {
             val todayRec = records.firstOrNull { it.epochDay == today }
             val needsConfirm = todayRec == null ||
                 (todayRec.recordType == RecordType.WORKED && !todayRec.confirmed)

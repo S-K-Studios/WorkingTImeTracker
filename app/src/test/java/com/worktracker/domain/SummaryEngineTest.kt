@@ -70,6 +70,22 @@ class SummaryEngineTest {
     }
 
     @Test
+    fun induction_paidAtNormalRate() {
+        val recs = listOf(DayRecord(days[0], RecordType.INDUCTION.name, 8.0, confirmed = true))
+        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        assertEquals(8.0, s.inductionHours, 0.001)
+        assertEquals(PayCalculator.forPeriod(80.0, settings, config).gross, s.gross, 0.01)
+    }
+
+    @Test
+    fun workStartDate_excludesEarlierDays() {
+        // Start on Wednesday: Mon/Tue are not pre-filled (no expectation, not pending).
+        val s = SummaryEngine.weekSummary(week, emptyList(), schedule, settings.copy(workStartEpochDay = days[2]), config)
+        assertEquals(24.0, s.expectedHours, 0.001) // Wed/Thu/Fri only
+        assertEquals(24.0, s.pendingHours, 0.001)
+    }
+
+    @Test
     fun sickDay_paysStatutorySickPay() {
         val recs = (0..3).map { worked(it) } +
             DayRecord(days[4], RecordType.SICK.name, 8.0, confirmed = true)
