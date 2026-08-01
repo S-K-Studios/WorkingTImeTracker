@@ -57,21 +57,24 @@ class Repository private constructor(
     suspend fun clearAllData() {
         dao.clear()
         jobDao.clear()
-        settings.updateTaxConfig(TaxYearConfig())
+        settings.resetTaxConfigToDefaults()
         settings.updateReminders(ReminderSettings())
         val id = jobDao.insert(Job(name = "Job 1", position = 0))
         settings.setCurrentJobId(id)
     }
 
+    /** Wipe only one job's recorded days, keeping the job and its settings. */
+    suspend fun clearJobRecords(jobId: Long) = dao.deleteForJob(jobId)
+
     suspend fun snapshot(): BackupManager.Snapshot = BackupManager.Snapshot(
         jobs = jobDao.getAllOnce(),
         records = dao.getAllOnce(),
-        config = settings.taxConfig.value,
+        configSet = settings.taxConfigSet.value,
         reminders = settings.reminders.value
     )
 
     suspend fun restore(snapshot: BackupManager.Snapshot) {
-        settings.updateTaxConfig(snapshot.config)
+        settings.updateTaxConfigSet(snapshot.configSet)
         settings.updateReminders(snapshot.reminders)
         dao.clear()
         jobDao.clear()

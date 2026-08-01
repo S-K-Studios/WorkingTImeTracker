@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.worktracker.pay.PayFrequency
 import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionScheme
+import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
 import com.worktracker.notify.ReminderSettings
@@ -24,8 +25,8 @@ class SettingsStore(context: Context) {
     private val _paySettings = MutableStateFlow(readPaySettings())
     val paySettings: StateFlow<PaySettings> = _paySettings.asStateFlow()
 
-    private val _taxConfig = MutableStateFlow(readTaxConfig())
-    val taxConfig: StateFlow<TaxYearConfig> = _taxConfig.asStateFlow()
+    private val _taxConfigSet = MutableStateFlow(ConfigJson.setFromString(prefs.getString(K_TY_SET, null)))
+    val taxConfigSet: StateFlow<TaxConfigSet> = _taxConfigSet.asStateFlow()
 
     private val _schedule = MutableStateFlow(readSchedule())
     val schedule: StateFlow<WeeklySchedule> = _schedule.asStateFlow()
@@ -119,49 +120,19 @@ class SettingsStore(context: Context) {
         _paySettings.value = s
     }
 
-    // --- Tax-year rate config (editable so it never goes stale) ---
+    // --- Tax-year rate configs (multiple years, editable so they never go stale) ---
 
-    private fun readTaxConfig(): TaxYearConfig {
-        val d = TaxYearConfig()
-        return TaxYearConfig(
-            taxYearLabel = prefs.getString(K_TY_LABEL, d.taxYearLabel) ?: d.taxYearLabel,
-            personalAllowance = getD(K_TY_PA, d.personalAllowance),
-            basicRateLimit = getD(K_TY_BRL, d.basicRateLimit),
-            additionalRateThreshold = getD(K_TY_ART, d.additionalRateThreshold),
-            basicRate = getD(K_TY_BR, d.basicRate),
-            higherRate = getD(K_TY_HR, d.higherRate),
-            additionalRate = getD(K_TY_AR, d.additionalRate),
-            allowanceTaperThreshold = getD(K_TY_TAPER, d.allowanceTaperThreshold),
-            niPrimaryThreshold = getD(K_TY_NIPT, d.niPrimaryThreshold),
-            niUpperEarningsLimit = getD(K_TY_NIUEL, d.niUpperEarningsLimit),
-            niMainRate = getD(K_TY_NIMAIN, d.niMainRate),
-            niAdditionalRate = getD(K_TY_NIADD, d.niAdditionalRate),
-            sspWeeklyRate = getD(K_TY_SSP, d.sspWeeklyRate),
-            sspPercentOfAwe = getD(K_TY_SSP_PCT, d.sspPercentOfAwe)
-        )
+    private fun saveTaxConfigSet(set: TaxConfigSet) {
+        prefs.edit().putString(K_TY_SET, ConfigJson.setToString(set)).apply()
+        _taxConfigSet.value = set
     }
 
-    fun updateTaxConfig(c: TaxYearConfig) {
-        prefs.edit()
-            .putString(K_TY_LABEL, c.taxYearLabel)
-            .putString(K_TY_PA, c.personalAllowance.toString())
-            .putString(K_TY_BRL, c.basicRateLimit.toString())
-            .putString(K_TY_ART, c.additionalRateThreshold.toString())
-            .putString(K_TY_BR, c.basicRate.toString())
-            .putString(K_TY_HR, c.higherRate.toString())
-            .putString(K_TY_AR, c.additionalRate.toString())
-            .putString(K_TY_TAPER, c.allowanceTaperThreshold.toString())
-            .putString(K_TY_NIPT, c.niPrimaryThreshold.toString())
-            .putString(K_TY_NIUEL, c.niUpperEarningsLimit.toString())
-            .putString(K_TY_NIMAIN, c.niMainRate.toString())
-            .putString(K_TY_NIADD, c.niAdditionalRate.toString())
-            .putString(K_TY_SSP, c.sspWeeklyRate.toString())
-            .putString(K_TY_SSP_PCT, c.sspPercentOfAwe.toString())
-            .apply()
-        _taxConfig.value = c
-    }
+    /** Update (or add) the config for its tax year. */
+    fun updateTaxConfig(c: TaxYearConfig) = saveTaxConfigSet(_taxConfigSet.value.withUpdated(c))
 
-    fun resetTaxConfigToDefaults() = updateTaxConfig(TaxYearConfig())
+    fun updateTaxConfigSet(set: TaxConfigSet) = saveTaxConfigSet(set)
+
+    fun resetTaxConfigToDefaults() = saveTaxConfigSet(TaxConfigSet.DEFAULT)
 
     private companion object {
         const val K_RATE = "hourly_rate"
@@ -171,6 +142,7 @@ class SettingsStore(context: Context) {
         const val K_PEN_PCT = "pension_percent"
         const val K_OT = "overtime_multiplier"
         const val K_WORK_START = "work_start_epoch_day"
+        const val K_TY_SET = "tax_config_set_json"
         const val K_LEAVE_DAYS = "leave_days"
         const val K_LEAVE_MONTH = "leave_month"
         const val K_LEAVE_DAY = "leave_day"

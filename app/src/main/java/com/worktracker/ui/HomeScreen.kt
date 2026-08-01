@@ -24,12 +24,13 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
     val allRecords by vm.allRecords.collectAsStateWithLifecycle()
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
-    val config by vm.taxConfig.collectAsStateWithLifecycle()
+    val configSet by vm.taxConfigSet.collectAsStateWithLifecycle()
     val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
 
     var combined by remember { mutableStateOf(false) }
     val today = Dates.today()
     val week = remember(today) { Dates.weekOf(today) }
+    val config = configSet.forEpochDay(week.startEpochDay)
     val range = "${Format.shortDay(week.startEpochDay)} – ${Format.shortDay(week.endEpochDayExclusive - 1)}"
 
     IosScreen(title = "This Week") {

@@ -11,6 +11,7 @@ import com.worktracker.notify.NotificationHelper
 import com.worktracker.notify.ReminderScheduler
 import com.worktracker.notify.ReminderSettings
 import com.worktracker.pay.PaySettings
+import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,7 +45,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         combine(allRecords, currentJobId) { rs, id -> rs.filter { it.jobId == id } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val taxConfig: StateFlow<TaxYearConfig> = repo.settings.taxConfig
+    val taxConfigSet: StateFlow<TaxConfigSet> = repo.settings.taxConfigSet
     val reminders: StateFlow<ReminderSettings> = repo.settings.reminders
 
     init { viewModelScope.launch { repo.ensureSeeded() } }
@@ -82,6 +83,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         getApplication(), 1000, "Test reminder", "Notifications are working. You'll get reminders like this."
     )
 
+    fun clearCurrentJobRecords() = viewModelScope.launch { repo.clearJobRecords(currentJobId.value) }
     fun clearAllData() = viewModelScope.launch { repo.clearAllData() }
 
     suspend fun buildBackupJson(): String = BackupManager.export(repo.snapshot())

@@ -1,7 +1,7 @@
 package com.worktracker.data
 
 import com.worktracker.notify.ReminderSettings
-import com.worktracker.pay.TaxYearConfig
+import com.worktracker.pay.TaxConfigSet
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,7 +16,7 @@ object BackupManager {
     data class Snapshot(
         val jobs: List<Job>,
         val records: List<DayRecord>,
-        val config: TaxYearConfig,
+        val configSet: TaxConfigSet,
         val reminders: ReminderSettings
     )
 
@@ -49,17 +49,7 @@ object BackupManager {
             }
         })
 
-        val c = snapshot.config
-        root.put("taxConfig", JSONObject().apply {
-            put("taxYearLabel", c.taxYearLabel)
-            put("personalAllowance", c.personalAllowance); put("basicRateLimit", c.basicRateLimit)
-            put("additionalRateThreshold", c.additionalRateThreshold)
-            put("basicRate", c.basicRate); put("higherRate", c.higherRate); put("additionalRate", c.additionalRate)
-            put("allowanceTaperThreshold", c.allowanceTaperThreshold)
-            put("niPrimaryThreshold", c.niPrimaryThreshold); put("niUpperEarningsLimit", c.niUpperEarningsLimit)
-            put("niMainRate", c.niMainRate); put("niAdditionalRate", c.niAdditionalRate)
-            put("sspWeeklyRate", c.sspWeeklyRate); put("sspPercentOfAwe", c.sspPercentOfAwe)
-        })
+        root.put("taxConfigs", ConfigJson.setToJsonArray(snapshot.configSet))
 
         val rem = snapshot.reminders
         root.put("reminders", JSONObject().apply {
@@ -112,25 +102,7 @@ object BackupManager {
             }
         }
 
-        val dc = TaxYearConfig()
-        val config = root.optJSONObject("taxConfig")?.let { o ->
-            TaxYearConfig(
-                taxYearLabel = o.optString("taxYearLabel", dc.taxYearLabel),
-                personalAllowance = o.optDouble("personalAllowance", dc.personalAllowance),
-                basicRateLimit = o.optDouble("basicRateLimit", dc.basicRateLimit),
-                additionalRateThreshold = o.optDouble("additionalRateThreshold", dc.additionalRateThreshold),
-                basicRate = o.optDouble("basicRate", dc.basicRate),
-                higherRate = o.optDouble("higherRate", dc.higherRate),
-                additionalRate = o.optDouble("additionalRate", dc.additionalRate),
-                allowanceTaperThreshold = o.optDouble("allowanceTaperThreshold", dc.allowanceTaperThreshold),
-                niPrimaryThreshold = o.optDouble("niPrimaryThreshold", dc.niPrimaryThreshold),
-                niUpperEarningsLimit = o.optDouble("niUpperEarningsLimit", dc.niUpperEarningsLimit),
-                niMainRate = o.optDouble("niMainRate", dc.niMainRate),
-                niAdditionalRate = o.optDouble("niAdditionalRate", dc.niAdditionalRate),
-                sspWeeklyRate = o.optDouble("sspWeeklyRate", dc.sspWeeklyRate),
-                sspPercentOfAwe = o.optDouble("sspPercentOfAwe", dc.sspPercentOfAwe)
-            )
-        } ?: dc
+        val configSet = root.optJSONArray("taxConfigs")?.let { ConfigJson.setFromJsonArray(it) } ?: TaxConfigSet.DEFAULT
 
         val dr = ReminderSettings()
         val reminders = root.optJSONObject("reminders")?.let { o ->
@@ -143,6 +115,6 @@ object BackupManager {
             )
         } ?: dr
 
-        return Snapshot(jobs, records, config, reminders)
+        return Snapshot(jobs, records, configSet, reminders)
     }
 }

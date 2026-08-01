@@ -27,7 +27,8 @@ enum class PayFrequency(val periodsPerYear: Int) {
  * All amounts are ANNUAL pounds; the calculator pro-rates them to the pay period.
  */
 data class TaxYearConfig(
-    val taxYearLabel: String = "2026/27",
+    /** The tax year's starting calendar year, e.g. 2026 for 2026/27. */
+    val taxYearStart: Int = 2026,
 
     // Income Tax (England & NI)
     val personalAllowance: Double = 12_570.0,
@@ -52,8 +53,44 @@ data class TaxYearConfig(
     val sspWeeklyRate: Double = 123.25,
     val sspPercentOfAwe: Double = 0.80
 ) {
+    /** e.g. "2026/27". */
+    val taxYearLabel: String get() = "$taxYearStart/${((taxYearStart + 1) % 100).toString().padStart(2, '0')}"
+
     /** Taxable income at which the higher rate begins (allowance + basic band). */
     val higherRateThreshold: Double get() = personalAllowance + basicRateLimit // £50,270
+}
+
+/**
+ * The set of tax-year configs the app knows about. Income Tax and NI thresholds are frozen by
+ * HMRC through 2030/31, so those years share the same figures; SSP is carried forward for future
+ * years (provisional) until HMRC publishes it. The right year is chosen by date.
+ */
+data class TaxConfigSet(val configs: List<TaxYearConfig>) {
+    fun forEpochDay(epochDay: Long): TaxYearConfig {
+        val y = ukTaxYearStart(epochDay)
+        return configs.firstOrNull { it.taxYearStart == y }
+            ?: configs.maxByOrNull { it.taxYearStart }
+            ?: TaxYearConfig()
+    }
+
+    fun forToday(): TaxYearConfig = forEpochDay(java.time.LocalDate.now().toEpochDay())
+
+    /** Replace the config for its tax year (adds it if that year is missing), keeping order. */
+    fun withUpdated(config: TaxYearConfig): TaxConfigSet {
+        val others = configs.filterNot { it.taxYearStart == config.taxYearStart }
+        return TaxConfigSet((others + config).sortedBy { it.taxYearStart })
+    }
+
+    companion object {
+        /** Bundled years: 2026/27 … 2030/31, all on the frozen figures (SSP carried forward). */
+        val DEFAULT = TaxConfigSet((2026..2030).map { TaxYearConfig(taxYearStart = it) })
+
+        /** UK tax year start year for a date (tax year runs 6 April – 5 April). */
+        fun ukTaxYearStart(epochDay: Long): Int {
+            val d = java.time.LocalDate.ofEpochDay(epochDay)
+            return if (d.monthValue > 4 || (d.monthValue == 4 && d.dayOfMonth >= 6)) d.year else d.year - 1
+        }
+    }
 }
 
 /** User's personal pay settings. */

@@ -93,7 +93,7 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
         InsetGroup(rows = fieldRows)
 
         if (type == RecordType.SICK) {
-            SectionFooter("Sick pay is estimated as Statutory Sick Pay (${vm.taxConfig.value.taxYearLabel}), spread across your working days.")
+            SectionFooter("Sick pay is estimated as Statutory Sick Pay (${vm.taxConfigSet.value.forEpochDay(epochDay).taxYearLabel}), spread across your working days.")
         }
 
         Spacer(Modifier.height(20.dp))

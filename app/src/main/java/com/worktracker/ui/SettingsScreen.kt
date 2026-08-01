@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionScheme
+import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
 import com.worktracker.ui.theme.LocalIos
@@ -42,7 +43,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
     val ios = LocalIos.current
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
-    val config by vm.taxConfig.collectAsStateWithLifecycle()
+    val configSet by vm.taxConfigSet.collectAsStateWithLifecycle()
     val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
     val jobs by vm.jobs.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
@@ -56,14 +57,14 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         PaySection(settings, vm::updateCurrentJobSettings)
         LeaveSettingsSection(settings, vm::updateCurrentJobSettings)
         RemindersSection(vm)
-        RateTablesSection(config, vm::updateTaxConfig, vm::resetTaxConfig)
+        RateTablesSection(configSet, vm::updateTaxConfig, vm::resetTaxConfig)
         BackupSection(vm)
         Spacer(Modifier.height(20.dp))
         ContentPadding { PlainButton("Delete all data", onClick = onDeleteAllData, destructive = true) }
         SectionFooter(
             "Changes save automatically. Fully offline — no ads, no tracking, no account. Your data " +
                 "stays on this device. Tax, NI and absence figures are estimates based on the editable " +
-                "${config.taxYearLabel} rates."
+                "rate tables (${configSet.forToday().taxYearLabel} and later)."
         )
     }
 }
@@ -76,6 +77,8 @@ private fun JobsSection(vm: AppViewModel) {
     var addOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
+    var clearOpen by remember { mutableStateOf(false) }
+    val current = jobs.firstOrNull { it.id == currentJobId }
 
     InsetGroup(
         header = "Jobs",
@@ -86,9 +89,20 @@ private fun JobsSection(vm: AppViewModel) {
             }
             add { NavRow("Add a job", titleColor = ios.blue, showChevron = false) { addOpen = true } }
             add { NavRow("Rename current job", titleColor = ios.blue, showChevron = false) { renameOpen = true } }
+            add { NavRow("Clear this job's records", titleColor = ios.orange, showChevron = false) { clearOpen = true } }
             if (jobs.size > 1) add { NavRow("Delete current job", titleColor = ios.red, showChevron = false) { deleteOpen = true } }
         }
     )
+
+    if (clearOpen) {
+        AlertDialog(
+            onDismissRequest = { clearOpen = false },
+            title = { Text("Clear this job's records?") },
+            text = { Text("This deletes all recorded days for \"${current?.name}\" but keeps the job and its settings. This cannot be undone.") },
+            confirmButton = { TextButton(onClick = { clearOpen = false; vm.clearCurrentJobRecords() }) { Text("Clear records") } },
+            dismissButton = { TextButton(onClick = { clearOpen = false }) { Text("Cancel") } }
+        )
+    }
 
     if (addOpen) TextPromptDialog("Add a job", "Job name", "") { name -> addOpen = false; if (name != null) vm.addJob(name) }
     if (renameOpen) {
@@ -246,29 +260,41 @@ private fun RemindersSection(vm: AppViewModel) {
 }
 
 @Composable
-private fun RateTablesSection(config: TaxYearConfig, onSave: (TaxYearConfig) -> Unit, onReset: () -> Unit) {
+private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -> Unit, onReset: () -> Unit) {
     val ios = LocalIos.current
     var expanded by remember { mutableStateOf(false) }
+    var yearIndex by remember { mutableStateOf(0) }
+    val configs = configSet.configs
+
     InsetGroup(
-        header = "Tax year rates (${config.taxYearLabel})",
-        footer = "Editable so the app never goes stale. Update when HMRC changes figures each April.",
+        header = "Tax year rates",
+        footer = "Thresholds are frozen by HMRC through 2030/31, so those years share the same figures. " +
+            "SSP for future years is provisional (carried forward) until HMRC publishes it. Everything is editable.",
         rows = listOf {
             NavRow(if (expanded) "Hide rates" else "Edit rates", titleColor = ios.blue, showChevron = false) { expanded = !expanded }
         }
     )
-    if (expanded) {
-        val pa = remember { mutableStateOf(Format.plain(config.personalAllowance)) }
-        val brl = remember { mutableStateOf(Format.plain(config.basicRateLimit)) }
-        val art = remember { mutableStateOf(Format.plain(config.additionalRateThreshold)) }
-        val br = remember { mutableStateOf(Format.plain(config.basicRate * 100)) }
-        val hr = remember { mutableStateOf(Format.plain(config.higherRate * 100)) }
-        val ar = remember { mutableStateOf(Format.plain(config.additionalRate * 100)) }
-        val nipt = remember { mutableStateOf(Format.plain(config.niPrimaryThreshold)) }
-        val niuel = remember { mutableStateOf(Format.plain(config.niUpperEarningsLimit)) }
-        val nimain = remember { mutableStateOf(Format.plain(config.niMainRate * 100)) }
-        val niadd = remember { mutableStateOf(Format.plain(config.niAdditionalRate * 100)) }
-        val ssp = remember { mutableStateOf(Format.plain(config.sspWeeklyRate)) }
-        val sspPct = remember { mutableStateOf(Format.plain(config.sspPercentOfAwe * 100)) }
+    if (expanded && configs.isNotEmpty()) {
+        val idx = yearIndex.coerceIn(0, configs.lastIndex)
+        val config = configs[idx]
+        Spacer(Modifier.height(6.dp))
+        ContentPadding {
+            SegmentedControl(configs.map { "${it.taxYearStart % 100}/${(it.taxYearStart + 1) % 100}" }, idx) { yearIndex = it }
+        }
+        Spacer(Modifier.height(6.dp))
+
+        val pa = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.personalAllowance)) }
+        val brl = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.basicRateLimit)) }
+        val art = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.additionalRateThreshold)) }
+        val br = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.basicRate * 100)) }
+        val hr = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.higherRate * 100)) }
+        val ar = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.additionalRate * 100)) }
+        val nipt = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niPrimaryThreshold)) }
+        val niuel = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niUpperEarningsLimit)) }
+        val nimain = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niMainRate * 100)) }
+        val niadd = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niAdditionalRate * 100)) }
+        val ssp = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspWeeklyRate)) }
+        val sspPct = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspPercentOfAwe * 100)) }
 
         fun d(s: String, fallback: Double) = s.toDoubleOrNull() ?: fallback
         fun save() = onSave(config.copy(
@@ -287,7 +313,7 @@ private fun RateTablesSection(config: TaxYearConfig, onSave: (TaxYearConfig) -> 
         ))
 
         InsetGroup(
-            header = "Income tax",
+            header = "Income tax · ${config.taxYearLabel}",
             rows = listOf(
                 { InlineFieldRow("Personal allowance (£/yr)", pa.value, KeyboardType.Decimal) { pa.value = num(it); save() } },
                 { InlineFieldRow("Basic rate limit (£/yr)", brl.value, KeyboardType.Decimal) { brl.value = num(it); save() } },
@@ -310,7 +336,7 @@ private fun RateTablesSection(config: TaxYearConfig, onSave: (TaxYearConfig) -> 
         )
         Spacer(Modifier.height(10.dp))
         ContentPadding {
-            PlainButton("Reset to ${config.taxYearLabel} defaults", onClick = {
+            PlainButton("Reset all years to defaults", onClick = {
                 val def = TaxYearConfig()
                 pa.value = Format.plain(def.personalAllowance); brl.value = Format.plain(def.basicRateLimit)
                 art.value = Format.plain(def.additionalRateThreshold); br.value = Format.plain(def.basicRate * 100)

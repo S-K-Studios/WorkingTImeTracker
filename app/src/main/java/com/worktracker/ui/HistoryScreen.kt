@@ -43,7 +43,7 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
     val allRecords by vm.allRecords.collectAsStateWithLifecycle()
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
-    val config by vm.taxConfig.collectAsStateWithLifecycle()
+    val configSet by vm.taxConfigSet.collectAsStateWithLifecycle()
     val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
 
     var monthly by rememberSaveable { mutableStateOf(false) }
@@ -54,6 +54,7 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val range: DayRange = remember(monthly, offset) {
         if (monthly) Dates.monthOffset(today, offset) else Dates.weekOffset(today, offset)
     }
+    val config = configSet.forEpochDay(range.startEpochDay)
     val periodLabel = if (monthly) Format.month(range.startEpochDay)
     else "${Format.shortDay(range.startEpochDay)} – ${Format.shortDay(range.endEpochDayExclusive - 1)}"
 

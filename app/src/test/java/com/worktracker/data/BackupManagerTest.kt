@@ -1,6 +1,7 @@
 package com.worktracker.data
 
 import com.worktracker.notify.ReminderSettings
+import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -21,7 +22,10 @@ class BackupManagerTest {
                 DayRecord(2, 20003, RecordType.INDUCTION.name, 6.0, confirmed = true),
                 DayRecord(1, 20001, RecordType.SICK.name, 8.0, confirmed = true, rateOverride = 15.0)
             ),
-            config = TaxYearConfig(sspWeeklyRate = 123.25),
+            configSet = TaxConfigSet(listOf(
+                TaxYearConfig(taxYearStart = 2026, sspWeeklyRate = 123.25),
+                TaxYearConfig(taxYearStart = 2027, sspWeeklyRate = 130.0, personalAllowance = 13000.0)
+            )),
             reminders = ReminderSettings(dailyConfirm = true, reminderHour = 9, weeklyDayIndex = 5)
         )
 
@@ -29,7 +33,7 @@ class BackupManagerTest {
 
         assertEquals(snapshot.jobs, restored.jobs)
         assertEquals(snapshot.records, restored.records)
-        assertEquals(snapshot.config, restored.config)
+        assertEquals(snapshot.configSet, restored.configSet)
         assertEquals(snapshot.reminders, restored.reminders)
     }
 
@@ -38,7 +42,7 @@ class BackupManagerTest {
         val restored = BackupManager.import("""{"backupVersion":2,"jobs":[],"records":[]}""")
         assertEquals(0, restored.jobs.size)
         assertEquals(0, restored.records.size)
-        assertEquals(TaxYearConfig(), restored.config)
+        assertEquals(TaxConfigSet.DEFAULT, restored.configSet)
         assertEquals(ReminderSettings(), restored.reminders)
     }
 }
