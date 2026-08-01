@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,10 +161,12 @@ private fun StartDateSection(settings: PaySettings, onSave: (PaySettings) -> Uni
 
 @Composable
 private fun ScheduleSection(schedule: WeeklySchedule, onSave: (WeeklySchedule) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    CollapsibleHeader("Weekly schedule", expanded) { expanded = !expanded }
+    if (!expanded) return
     val fields = remember { schedule.hours.map { mutableStateOf(Format.plain(it)) } }
     fun save() = onSave(WeeklySchedule(fields.map { it.value.toDoubleOrNull() ?: 0.0 }))
     InsetGroup(
-        header = "Weekly schedule",
         footer = "Expected hours per day. This pattern repeats every week — 0 = a non-working day.",
         rows = WeeklySchedule.DAY_LABELS.mapIndexed { i, label ->
             { InlineFieldRow(dayName(label), fields[i].value, KeyboardType.Decimal) { fields[i].value = num(it); save() } }
@@ -173,6 +176,9 @@ private fun ScheduleSection(schedule: WeeklySchedule, onSave: (WeeklySchedule) -
 
 @Composable
 private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    CollapsibleHeader("Pay", expanded) { expanded = !expanded }
+    if (!expanded) return
     var rate by remember { mutableStateOf(Format.plain(settings.hourlyRate)) }
     var code by remember { mutableStateOf(settings.taxCode) }
     var ot by remember { mutableStateOf(Format.plain(settings.overtimeMultiplier)) }
@@ -188,7 +194,6 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
     ))
 
     InsetGroup(
-        header = "Pay",
         rows = listOf(
             { InlineFieldRow("Hourly rate (£)", rate, KeyboardType.Decimal) { rate = num(it); save() } },
             { InlineFieldRow("Tax code", code, KeyboardType.Text) { code = it.uppercase(); save() } },
@@ -210,6 +215,9 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
 
 @Composable
 private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    CollapsibleHeader("Annual leave", expanded) { expanded = !expanded }
+    if (!expanded) return
     var days by remember { mutableStateOf(Format.plain(settings.leaveEntitlementDays)) }
     var month by remember { mutableStateOf(settings.leaveYearStartMonth.toString()) }
     var day by remember { mutableStateOf(settings.leaveYearStartDay.toString()) }
@@ -219,7 +227,6 @@ private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) ->
         leaveYearStartDay = (day.toIntOrNull() ?: 1).coerceIn(1, 31)
     ))
     InsetGroup(
-        header = "Annual leave",
         footer = "Statutory minimum is 5.6 weeks (28 days for a 5-day week).",
         rows = listOf(
             { InlineFieldRow("Entitlement (days)", days, KeyboardType.Decimal) { days = num(it); save() } },
@@ -231,9 +238,11 @@ private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) ->
 
 @Composable
 private fun RemindersSection(vm: AppViewModel) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    CollapsibleHeader("Reminders", expanded) { expanded = !expanded }
+    if (!expanded) return
     val rem by vm.reminders.collectAsStateWithLifecycle()
     InsetGroup(
-        header = "Reminders",
         footer = "On-device reminders only — no internet, no tracking.",
         rows = listOf(
             { SwitchRow("Daily: confirm today's hours", rem.dailyConfirm) { vm.updateReminders(rem.copy(dailyConfirm = it)) } },
@@ -262,96 +271,102 @@ private fun RemindersSection(vm: AppViewModel) {
 @Composable
 private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -> Unit, onReset: () -> Unit) {
     val ios = LocalIos.current
-    var expanded by remember { mutableStateOf(false) }
-    var yearIndex by remember { mutableStateOf(0) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    CollapsibleHeader("Tax year rates", expanded) { expanded = !expanded }
+    if (!expanded) return
     val configs = configSet.configs
+    if (configs.isEmpty()) return
 
-    InsetGroup(
-        header = "Tax year rates",
-        footer = "Thresholds are frozen by HMRC through 2030/31, so those years share the same figures. " +
-            "SSP for future years is provisional (carried forward) until HMRC publishes it. Everything is editable.",
-        rows = listOf {
-            NavRow(if (expanded) "Hide rates" else "Edit rates", titleColor = ios.blue, showChevron = false) { expanded = !expanded }
-        }
-    )
-    if (expanded && configs.isNotEmpty()) {
-        val idx = yearIndex.coerceIn(0, configs.lastIndex)
-        val config = configs[idx]
-        Spacer(Modifier.height(6.dp))
-        ContentPadding {
-            SegmentedControl(configs.map { "${it.taxYearStart % 100}/${(it.taxYearStart + 1) % 100}" }, idx) { yearIndex = it }
-        }
-        Spacer(Modifier.height(6.dp))
+    SectionFooter("Thresholds are frozen by HMRC through 2030/31, so those years share the same figures. " +
+        "SSP for future years is provisional (carried forward). Future years are locked to prevent accidental edits.")
 
-        val pa = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.personalAllowance)) }
-        val brl = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.basicRateLimit)) }
-        val art = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.additionalRateThreshold)) }
-        val br = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.basicRate * 100)) }
-        val hr = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.higherRate * 100)) }
-        val ar = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.additionalRate * 100)) }
-        val nipt = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niPrimaryThreshold)) }
-        val niuel = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niUpperEarningsLimit)) }
-        val nimain = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niMainRate * 100)) }
-        val niadd = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niAdditionalRate * 100)) }
-        val ssp = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspWeeklyRate)) }
-        val sspPct = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspPercentOfAwe * 100)) }
+    var yearIndex by rememberSaveable { mutableStateOf(0) }
+    val idx = yearIndex.coerceIn(0, configs.lastIndex)
+    val config = configs[idx]
+    Spacer(Modifier.height(6.dp))
+    ContentPadding {
+        SegmentedControl(configs.map { "${it.taxYearStart % 100}/${(it.taxYearStart + 1) % 100}" }, idx) { yearIndex = it }
+    }
 
-        fun d(s: String, fallback: Double) = s.toDoubleOrNull() ?: fallback
-        fun save() = onSave(config.copy(
-            personalAllowance = d(pa.value, config.personalAllowance),
-            basicRateLimit = d(brl.value, config.basicRateLimit),
-            additionalRateThreshold = d(art.value, config.additionalRateThreshold),
-            basicRate = d(br.value, config.basicRate * 100) / 100,
-            higherRate = d(hr.value, config.higherRate * 100) / 100,
-            additionalRate = d(ar.value, config.additionalRate * 100) / 100,
-            niPrimaryThreshold = d(nipt.value, config.niPrimaryThreshold),
-            niUpperEarningsLimit = d(niuel.value, config.niUpperEarningsLimit),
-            niMainRate = d(nimain.value, config.niMainRate * 100) / 100,
-            niAdditionalRate = d(niadd.value, config.niAdditionalRate * 100) / 100,
-            sspWeeklyRate = d(ssp.value, config.sspWeeklyRate),
-            sspPercentOfAwe = d(sspPct.value, config.sspPercentOfAwe * 100) / 100
-        ))
+    val isFuture = config.taxYearStart > TaxConfigSet.ukTaxYearStart(com.worktracker.util.Dates.today())
+    var unlocked by remember(config.taxYearStart) { mutableStateOf(false) }
+    val editable = !isFuture || unlocked
+    if (isFuture) {
+        Spacer(Modifier.height(4.dp))
+        InsetGroup(rows = listOf {
+            NavRow(
+                title = if (editable) "${config.taxYearLabel} unlocked for editing" else "${config.taxYearLabel} is locked (provisional)",
+                value = if (editable) "Lock" else "Unlock",
+                valueColor = ios.blue, showChevron = false, titleColor = if (editable) ios.label else ios.secondaryLabel
+            ) { unlocked = !unlocked }
+        })
+    }
+    Spacer(Modifier.height(6.dp))
 
-        InsetGroup(
-            header = "Income tax · ${config.taxYearLabel}",
-            rows = listOf(
-                { InlineFieldRow("Personal allowance (£/yr)", pa.value, KeyboardType.Decimal) { pa.value = num(it); save() } },
-                { InlineFieldRow("Basic rate limit (£/yr)", brl.value, KeyboardType.Decimal) { brl.value = num(it); save() } },
-                { InlineFieldRow("Additional threshold (£/yr)", art.value, KeyboardType.Decimal) { art.value = num(it); save() } },
-                { InlineFieldRow("Basic rate (%)", br.value, KeyboardType.Decimal) { br.value = num(it); save() } },
-                { InlineFieldRow("Higher rate (%)", hr.value, KeyboardType.Decimal) { hr.value = num(it); save() } },
-                { InlineFieldRow("Additional rate (%)", ar.value, KeyboardType.Decimal) { ar.value = num(it); save() } }
-            )
-        )
-        InsetGroup(
-            header = "National Insurance & SSP",
-            rows = listOf(
-                { InlineFieldRow("NI primary threshold (£/yr)", nipt.value, KeyboardType.Decimal) { nipt.value = num(it); save() } },
-                { InlineFieldRow("NI upper earnings (£/yr)", niuel.value, KeyboardType.Decimal) { niuel.value = num(it); save() } },
-                { InlineFieldRow("NI main rate (%)", nimain.value, KeyboardType.Decimal) { nimain.value = num(it); save() } },
-                { InlineFieldRow("NI additional rate (%)", niadd.value, KeyboardType.Decimal) { niadd.value = num(it); save() } },
-                { InlineFieldRow("SSP weekly rate (£)", ssp.value, KeyboardType.Decimal) { ssp.value = num(it); save() } },
-                { InlineFieldRow("SSP cap (% of AWE)", sspPct.value, KeyboardType.Decimal) { sspPct.value = num(it); save() } }
-            )
-        )
-        Spacer(Modifier.height(10.dp))
-        ContentPadding {
-            PlainButton("Reset all years to defaults", onClick = {
-                val def = TaxYearConfig()
-                pa.value = Format.plain(def.personalAllowance); brl.value = Format.plain(def.basicRateLimit)
-                art.value = Format.plain(def.additionalRateThreshold); br.value = Format.plain(def.basicRate * 100)
-                hr.value = Format.plain(def.higherRate * 100); ar.value = Format.plain(def.additionalRate * 100)
-                nipt.value = Format.plain(def.niPrimaryThreshold); niuel.value = Format.plain(def.niUpperEarningsLimit)
-                nimain.value = Format.plain(def.niMainRate * 100); niadd.value = Format.plain(def.niAdditionalRate * 100)
-                ssp.value = Format.plain(def.sspWeeklyRate); sspPct.value = Format.plain(def.sspPercentOfAwe * 100)
-                onReset()
-            })
-        }
+    val pa = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.personalAllowance)) }
+    val brl = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.basicRateLimit)) }
+    val art = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.additionalRateThreshold)) }
+    val br = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.basicRate * 100)) }
+    val hr = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.higherRate * 100)) }
+    val ar = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.additionalRate * 100)) }
+    val nipt = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niPrimaryThreshold)) }
+    val niuel = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niUpperEarningsLimit)) }
+    val nimain = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niMainRate * 100)) }
+    val niadd = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niAdditionalRate * 100)) }
+    val ssp = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspWeeklyRate)) }
+    val sspPct = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspPercentOfAwe * 100)) }
+
+    fun d(s: String, fallback: Double) = s.toDoubleOrNull() ?: fallback
+    fun save() = onSave(config.copy(
+        personalAllowance = d(pa.value, config.personalAllowance),
+        basicRateLimit = d(brl.value, config.basicRateLimit),
+        additionalRateThreshold = d(art.value, config.additionalRateThreshold),
+        basicRate = d(br.value, config.basicRate * 100) / 100,
+        higherRate = d(hr.value, config.higherRate * 100) / 100,
+        additionalRate = d(ar.value, config.additionalRate * 100) / 100,
+        niPrimaryThreshold = d(nipt.value, config.niPrimaryThreshold),
+        niUpperEarningsLimit = d(niuel.value, config.niUpperEarningsLimit),
+        niMainRate = d(nimain.value, config.niMainRate * 100) / 100,
+        niAdditionalRate = d(niadd.value, config.niAdditionalRate * 100) / 100,
+        sspWeeklyRate = d(ssp.value, config.sspWeeklyRate),
+        sspPercentOfAwe = d(sspPct.value, config.sspPercentOfAwe * 100) / 100
+    ))
+
+    fun row(label: String, state: androidx.compose.runtime.MutableState<String>): @Composable () -> Unit = {
+        if (editable) InlineFieldRow(label, state.value, KeyboardType.Decimal) { state.value = num(it); save() }
+        else ValueRow(label, state.value)
+    }
+
+    InsetGroup(header = "Income tax · ${config.taxYearLabel}", rows = listOf(
+        row("Personal allowance (£/yr)", pa), row("Basic rate limit (£/yr)", brl),
+        row("Additional threshold (£/yr)", art), row("Basic rate (%)", br),
+        row("Higher rate (%)", hr), row("Additional rate (%)", ar)
+    ))
+    InsetGroup(header = "National Insurance & SSP", rows = listOf(
+        row("NI primary threshold (£/yr)", nipt), row("NI upper earnings (£/yr)", niuel),
+        row("NI main rate (%)", nimain), row("NI additional rate (%)", niadd),
+        row("SSP weekly rate (£)", ssp), row("SSP cap (% of AWE)", sspPct)
+    ))
+    Spacer(Modifier.height(10.dp))
+    ContentPadding {
+        PlainButton("Reset all years to defaults", onClick = {
+            val def = TaxYearConfig()
+            pa.value = Format.plain(def.personalAllowance); brl.value = Format.plain(def.basicRateLimit)
+            art.value = Format.plain(def.additionalRateThreshold); br.value = Format.plain(def.basicRate * 100)
+            hr.value = Format.plain(def.higherRate * 100); ar.value = Format.plain(def.additionalRate * 100)
+            nipt.value = Format.plain(def.niPrimaryThreshold); niuel.value = Format.plain(def.niUpperEarningsLimit)
+            nimain.value = Format.plain(def.niMainRate * 100); niadd.value = Format.plain(def.niAdditionalRate * 100)
+            ssp.value = Format.plain(def.sspWeeklyRate); sspPct.value = Format.plain(def.sspPercentOfAwe * 100)
+            onReset()
+        })
     }
 }
 
 @Composable
 private fun BackupSection(vm: AppViewModel) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    CollapsibleHeader("Backup & restore", expanded) { expanded = !expanded }
+    if (!expanded) return
     val ios = LocalIos.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -372,7 +387,6 @@ private fun BackupSection(vm: AppViewModel) {
     }
 
     InsetGroup(
-        header = "Backup & restore",
         footer = "Save all your data to a JSON file you control, or restore it on a new phone. Restoring replaces everything.",
         rows = listOf(
             { NavRow("Back up (export JSON)", titleColor = ios.blue, showChevron = false) { exportLauncher.launch("worktracker_backup.json") } },

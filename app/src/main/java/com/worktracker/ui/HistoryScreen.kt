@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.domain.DayStatus
 import com.worktracker.domain.SummaryEngine
 import com.worktracker.ui.theme.LocalIos
-import com.worktracker.util.CsvExport
+import com.worktracker.util.DataExport
 import com.worktracker.util.DayRange
 import com.worktracker.util.Dates
 import com.worktracker.util.Format
@@ -102,23 +102,13 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
             if (monthly) SummaryEngine.monthSummary(range, records, schedule, settings, config)
             else SummaryEngine.weekSummary(range, records, schedule, settings, config)
         }
-        SummarySection(header = "Summary", footer = null, s = summary)
+        val cells = SummaryEngine.buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
 
-        InsetGroup(rows = listOf {
-            NavRow("Export this job to CSV", titleColor = ios.blue, showChevron = false, onClick = {
-                val uri = CsvExport.writeCsv(context, records, schedule, settings, config)
-                context.startActivity(Intent.createChooser(CsvExport.shareIntent(uri), "Export CSV"))
-            })
-        })
-
-        val cells = if (monthly)
-            SummaryEngine.buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
-                .filter { it.status != DayStatus.REST && it.status != DayStatus.WORKED_PENDING }
-        else
-            SummaryEngine.buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
-
-        if (cells.isEmpty()) {
-            SectionFooter("Nothing recorded in this period.")
+        // Day view first (calendar for a month, a 7-day list for a week)…
+        if (monthly) {
+            Spacer(Modifier.height(4.dp))
+            CalendarGrid(cells, today, onEdit)
+            CalendarLegend()
         } else {
             InsetGroup(
                 header = "Days",
@@ -127,5 +117,27 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
                 }
             )
         }
+
+        // …then the financial overview below.
+        SummarySection(header = "Financial overview", footer = null, s = summary)
+
+        InsetGroup(
+            footer = "Exports every job's records. Both CSV and Excel (.xlsx) open in Excel or Google Sheets.",
+            rows = listOf(
+                {
+                    NavRow("Export all jobs (CSV)", titleColor = ios.blue, showChevron = false, onClick = {
+                        val uri = DataExport.writeCsv(context, DataExport.buildRows(jobs, allRecords))
+                        context.startActivity(Intent.createChooser(DataExport.shareIntent(uri, "text/csv"), "Export CSV"))
+                    })
+                },
+                {
+                    NavRow("Export all jobs (Excel)", titleColor = ios.blue, showChevron = false, onClick = {
+                        val uri = DataExport.writeXlsx(context, DataExport.buildRows(jobs, allRecords))
+                        context.startActivity(Intent.createChooser(
+                            DataExport.shareIntent(uri, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "Export Excel"))
+                    })
+                }
+            )
+        )
     }
 }

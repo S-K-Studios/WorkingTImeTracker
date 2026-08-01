@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -69,6 +70,25 @@ fun SectionHeader(text: String) {
         color = ios.secondaryLabel,
         modifier = Modifier.padding(start = 32.dp, end = 20.dp, top = 18.dp, bottom = 6.dp)
     )
+}
+
+/** A tappable section header with a disclosure chevron, for collapsible groups. */
+@Composable
+fun CollapsibleHeader(title: String, expanded: Boolean, onToggle: () -> Unit) {
+    val ios = LocalIos.current
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggle)
+            .padding(start = 32.dp, end = 18.dp, top = 18.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = ios.secondaryLabel,
+            modifier = Modifier.weight(1f))
+        Icon(
+            if (expanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = if (expanded) "Collapse" else "Expand",
+            tint = ios.tertiaryLabel
+        )
+    }
 }
 
 @Composable
