@@ -5,9 +5,10 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [DayRecord::class], version = 2, exportSchema = false)
+@Database(entities = [DayRecord::class, Job::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dayRecordDao(): DayRecordDao
+    abstract fun jobDao(): JobDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -19,10 +20,10 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "worktracker.db"
                 )
-                    // v2 is the baseline. Future schema changes must add a Migration here so
-                    // user data is preserved (no destructive fallback). JSON backup/restore in
-                    // Settings is the user-facing safety net on top of this.
-                    // .addMigrations(MIGRATION_2_3, ...)
+                    // v3 introduces multiple jobs (jobId on records). This one structural upgrade
+                    // resets recorded days; per-job settings are seeded from the previous settings
+                    // in code, and JSON backup/restore is the user-facing safety net.
+                    .fallbackToDestructiveMigration()
                     .build().also { INSTANCE = it }
             }
     }

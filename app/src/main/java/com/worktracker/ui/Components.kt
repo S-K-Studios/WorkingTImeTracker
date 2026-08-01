@@ -1,7 +1,10 @@
 package com.worktracker.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -23,12 +29,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
+import com.worktracker.data.Job
 import com.worktracker.domain.DayCell
 import com.worktracker.domain.DayStatus
 import com.worktracker.domain.LeaveSummary
 import com.worktracker.domain.PeriodSummary
 import com.worktracker.ui.theme.LocalIos
 import com.worktracker.util.Format
+
+/** Horizontal chip selector for jobs, plus an "All jobs" combined option. */
+@Composable
+fun JobSwitcher(
+    jobs: List<Job>,
+    currentJobId: Long,
+    combined: Boolean,
+    onJob: (Long) -> Unit,
+    onAll: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        jobs.forEach { job -> Chip(job.name, !combined && job.id == currentJobId) { onJob(job.id) } }
+        Chip("All jobs", combined, onAll)
+    }
+}
+
+@Composable
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val ios = LocalIos.current
+    Box(
+        Modifier.clip(RoundedCornerShape(16.dp))
+            .background(if (selected) ios.blue else ios.field)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) Color.White else ios.label,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
 
 @Composable
 fun statusFor(cell: DayCell): Pair<String, Color> {

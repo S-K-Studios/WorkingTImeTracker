@@ -13,7 +13,7 @@ class LeaveEngineTest {
     private val today = Dates.today()
 
     private fun leaveDay(epochDay: Long, hours: Double = 7.5) =
-        DayRecord(epochDay, RecordType.ANNUAL_LEAVE.name, hours, confirmed = true)
+        DayRecord(1L, epochDay, RecordType.ANNUAL_LEAVE.name, hours, confirmed = true)
 
     @Test
     fun countsLeaveWithinCurrentLeaveYear() {
@@ -36,8 +36,8 @@ class LeaveEngineTest {
     fun sickAndWorkedDoNotCountAsLeave() {
         val year = LeaveEngine.currentLeaveYear(today, settings)
         val recs = listOf(
-            DayRecord(year.startEpochDay, RecordType.WORKED.name, 7.5, confirmed = true),
-            DayRecord(year.startEpochDay + 1, RecordType.SICK.name, 7.5, confirmed = true)
+            DayRecord(1L, year.startEpochDay, RecordType.WORKED.name, 7.5, confirmed = true),
+            DayRecord(1L, year.startEpochDay + 1, RecordType.SICK.name, 7.5, confirmed = true)
         )
         val s = LeaveEngine.summarise(recs, settings, today)
         assertEquals(0, s.takenDays)

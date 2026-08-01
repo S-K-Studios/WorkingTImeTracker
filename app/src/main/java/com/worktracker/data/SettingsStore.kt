@@ -33,6 +33,19 @@ class SettingsStore(context: Context) {
     private val _reminders = MutableStateFlow(readReminders())
     val reminders: StateFlow<ReminderSettings> = _reminders.asStateFlow()
 
+    // Which job is currently selected (0 = none/All). Persisted.
+    private val _currentJobId = MutableStateFlow(prefs.getLong(K_CURRENT_JOB, 0L))
+    val currentJobId: StateFlow<Long> = _currentJobId.asStateFlow()
+
+    fun setCurrentJobId(id: Long) {
+        prefs.edit().putLong(K_CURRENT_JOB, id).apply()
+        _currentJobId.value = id
+    }
+
+    /** Legacy single-job settings, used only to seed the first job on upgrade. */
+    fun legacyPaySettings(): PaySettings = readPaySettings()
+    fun legacySchedule(): WeeklySchedule = readSchedule()
+
     // --- Reminder settings ---
 
     private fun readReminders() = ReminderSettings(
@@ -166,6 +179,7 @@ class SettingsStore(context: Context) {
         const val K_REM_LEAVE = "rem_leave"
         const val K_REM_HOUR = "rem_hour"
         const val K_REM_WEEKDAY = "rem_weekday"
+        const val K_CURRENT_JOB = "current_job_id"
 
         const val K_TY_LABEL = "ty_label"
         const val K_TY_PA = "ty_pa"

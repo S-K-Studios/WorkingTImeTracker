@@ -22,10 +22,12 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val rem = repo.settings.reminders.value
         if (!rem.anyEnabled) return Result.success()
 
-        val settings = repo.settings.paySettings.value
+        // Reminders operate on the currently-selected job.
+        val job = repo.currentJob() ?: return Result.success()
+        val settings = job.paySettings()
         val config = repo.settings.taxConfig.value
-        val schedule = repo.settings.schedule.value
-        val records = repo.getAllOnce()
+        val schedule = job.schedule()
+        val records = repo.allRecordsOnce().filter { it.jobId == job.id }
 
         val today = Dates.today()
         val mondayIndex = Dates.mondayIndex(today)

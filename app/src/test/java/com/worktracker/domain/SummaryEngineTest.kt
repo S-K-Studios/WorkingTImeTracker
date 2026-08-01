@@ -20,7 +20,7 @@ class SummaryEngineTest {
     private val days = week.days() // Mon..Sun epoch-days
 
     private fun worked(i: Int, h: Double = 8.0) =
-        DayRecord(days[i], RecordType.WORKED.name, h, confirmed = true)
+        DayRecord(1L, days[i], RecordType.WORKED.name, h, confirmed = true)
 
     @Test
     fun fiveWorkedDays_grossMatchesRateTimesHours() {
@@ -42,7 +42,7 @@ class SummaryEngineTest {
     @Test
     fun annualLeave_paidAtNormalRate() {
         val recs = (0..3).map { worked(it) } +
-            DayRecord(days[4], RecordType.ANNUAL_LEAVE.name, 8.0, confirmed = true)
+            DayRecord(1L, days[4], RecordType.ANNUAL_LEAVE.name, 8.0, confirmed = true)
         val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
         assertEquals(32.0, s.workedHours, 0.001)
         assertEquals(8.0, s.annualLeaveHours, 0.001)
@@ -54,7 +54,7 @@ class SummaryEngineTest {
     fun overtime_paysMultiplierBeyondScheduledHours() {
         // 10h worked on an 8h scheduled day, overtime x1.5, £10/h.
         val ot = settings.copy(overtimeMultiplier = 1.5)
-        val recs = listOf(DayRecord(days[0], RecordType.WORKED.name, 10.0, confirmed = true))
+        val recs = listOf(DayRecord(1L, days[0], RecordType.WORKED.name, 10.0, confirmed = true))
         val s = SummaryEngine.weekSummary(week, recs, schedule, ot, config)
         // 8*10 + 2*10*1.5 = 110
         assertEquals(PayCalculator.forPeriod(110.0, ot, config).gross, s.gross, 0.01)
@@ -62,7 +62,7 @@ class SummaryEngineTest {
 
     @Test
     fun bankHoliday_paidAtNormalRateNotCountedAsLeave() {
-        val recs = listOf(DayRecord(days[0], RecordType.BANK_HOLIDAY.name, 8.0, confirmed = true))
+        val recs = listOf(DayRecord(1L, days[0], RecordType.BANK_HOLIDAY.name, 8.0, confirmed = true))
         val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
         assertEquals(8.0, s.bankHolidayHours, 0.001)
         assertEquals(0.0, s.annualLeaveHours, 0.001)
@@ -71,7 +71,7 @@ class SummaryEngineTest {
 
     @Test
     fun induction_paidAtNormalRate() {
-        val recs = listOf(DayRecord(days[0], RecordType.INDUCTION.name, 8.0, confirmed = true))
+        val recs = listOf(DayRecord(1L, days[0], RecordType.INDUCTION.name, 8.0, confirmed = true))
         val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
         assertEquals(8.0, s.inductionHours, 0.001)
         assertEquals(PayCalculator.forPeriod(80.0, settings, config).gross, s.gross, 0.01)
@@ -88,7 +88,7 @@ class SummaryEngineTest {
     @Test
     fun sickDay_paysStatutorySickPay() {
         val recs = (0..3).map { worked(it) } +
-            DayRecord(days[4], RecordType.SICK.name, 8.0, confirmed = true)
+            DayRecord(1L, days[4], RecordType.SICK.name, 8.0, confirmed = true)
         val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
         assertEquals(1, s.sickDays)
         // AWE = 40h * £10 = £400; 80% = £320; min(£123.25, £320) = £123.25; /5 working days = £24.65

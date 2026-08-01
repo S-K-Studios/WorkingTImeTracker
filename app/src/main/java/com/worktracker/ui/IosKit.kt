@@ -243,6 +243,24 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/** Full-width red destructive button, filled; greys out when disabled. */
+@Composable
+fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val ios = LocalIos.current
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (enabled) ios.red else ios.field)
+            .clickable(enabled = enabled, onClick = onClick)
+            .defaultMinSize(minHeight = 50.dp)
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) Color.White else ios.tertiaryLabel)
+    }
+}
+
 /** A borderless full-width text action (optionally destructive/red). */
 @Composable
 fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, destructive: Boolean = false) {

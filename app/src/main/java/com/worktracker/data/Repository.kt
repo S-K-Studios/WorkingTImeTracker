@@ -1,38 +1,83 @@
 package com.worktracker.data
 
 import android.content.Context
+import com.worktracker.notify.ReminderSettings
+import com.worktracker.pay.TaxYearConfig
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
-/** Single access point for day records and settings. All local, no network. */
+/** Single access point for jobs, day records and global settings. All local, no network. */
 class Repository private constructor(
+    private val jobDao: JobDao,
     private val dao: DayRecordDao,
     val settings: SettingsStore
 ) {
+    val jobs: Flow<List<Job>> = jobDao.observeAll()
     val records: Flow<List<DayRecord>> = dao.observeAll()
+    val currentJobId: StateFlow<Long> = settings.currentJobId
 
-    suspend fun getByDay(epochDay: Long): DayRecord? = dao.getByDay(epochDay)
-    suspend fun getAllOnce(): List<DayRecord> = dao.getAllOnce()
-    suspend fun getBetween(fromInclusive: Long, toExclusive: Long): List<DayRecord> =
-        dao.getBetween(fromInclusive, toExclusive)
+    /** Ensure at least one job exists; seed the first job from the previous (legacy) settings. */
+    suspend fun ensureSeeded() {
+        if (jobDao.count() == 0) {
+            val id = jobDao.insert(Job.from(0, "Job 1", 0, settings.legacyPaySettings(), settings.legacySchedule()))
+            settings.setCurrentJobId(id)
+        } else if (settings.currentJobId.value == 0L || jobDao.getById(settings.currentJobId.value) == null) {
+            settings.setCurrentJobId(jobDao.getAllOnce().first().id)
+        }
+    }
 
+    suspend fun addJob(name: String): Long {
+        val pos = (jobDao.getAllOnce().maxOfOrNull { it.position } ?: -1) + 1
+        return jobDao.insert(Job(name = name.ifBlank { "New job" }, position = pos))
+    }
+
+    suspend fun getJob(id: Long): Job? = jobDao.getById(id)
+    suspend fun updateJob(job: Job) = jobDao.update(job)
+
+    suspend fun deleteJob(id: Long) {
+        val job = jobDao.getById(id) ?: return
+        dao.deleteForJob(id)
+        jobDao.delete(job)
+        if (settings.currentJobId.value == id) {
+            settings.setCurrentJobId(jobDao.getAllOnce().firstOrNull()?.id ?: 0L)
+        }
+    }
+
+    fun setCurrentJob(id: Long) = settings.setCurrentJobId(id)
+
+    suspend fun currentJob(): Job? =
+        jobDao.getById(settings.currentJobId.value) ?: jobDao.getAllOnce().firstOrNull()
+    suspend fun allRecordsOnce(): List<DayRecord> = dao.getAllOnce()
+
+    suspend fun getByDay(jobId: Long, epochDay: Long): DayRecord? = dao.getByDay(jobId, epochDay)
     suspend fun upsert(record: DayRecord) = dao.upsert(record)
-    suspend fun deleteDay(epochDay: Long) = dao.deleteByDay(epochDay)
+    suspend fun deleteDay(jobId: Long, epochDay: Long) = dao.deleteByDay(jobId, epochDay)
 
-    /** Gather everything for a backup. */
+    /** Wipe everything and start again with a single fresh job. */
+    suspend fun clearAllData() {
+        dao.clear()
+        jobDao.clear()
+        settings.updateTaxConfig(TaxYearConfig())
+        settings.updateReminders(ReminderSettings())
+        val id = jobDao.insert(Job(name = "Job 1", position = 0))
+        settings.setCurrentJobId(id)
+    }
+
     suspend fun snapshot(): BackupManager.Snapshot = BackupManager.Snapshot(
+        jobs = jobDao.getAllOnce(),
         records = dao.getAllOnce(),
-        settings = settings.paySettings.value,
         config = settings.taxConfig.value,
-        schedule = settings.schedule.value
+        reminders = settings.reminders.value
     )
 
-    /** Replace all data with a restored backup. */
     suspend fun restore(snapshot: BackupManager.Snapshot) {
-        settings.updatePaySettings(snapshot.settings)
         settings.updateTaxConfig(snapshot.config)
-        settings.updateSchedule(snapshot.schedule)
+        settings.updateReminders(snapshot.reminders)
         dao.clear()
+        jobDao.clear()
+        jobDao.insertAll(snapshot.jobs)
         dao.insertAll(snapshot.records)
+        settings.setCurrentJobId(snapshot.jobs.firstOrNull()?.id ?: 0L)
     }
 
     companion object {
@@ -40,10 +85,10 @@ class Repository private constructor(
 
         fun get(context: Context): Repository =
             INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Repository(
-                    dao = AppDatabase.get(context).dayRecordDao(),
-                    settings = SettingsStore(context)
-                ).also { INSTANCE = it }
+                INSTANCE ?: run {
+                    val db = AppDatabase.get(context)
+                    Repository(db.jobDao(), db.dayRecordDao(), SettingsStore(context)).also { INSTANCE = it }
+                }
             }
     }
 }

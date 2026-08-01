@@ -37,6 +37,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.worktracker.ui.AppViewModel
+import com.worktracker.ui.DeleteDataScreen
 import com.worktracker.ui.EditDayScreen
 import com.worktracker.ui.HistoryScreen
 import com.worktracker.ui.HomeScreen
@@ -138,7 +139,10 @@ private fun AppRoot() {
                 HistoryScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
             }
             composable(Dest.Settings.route) {
-                SettingsScreen(vm)
+                SettingsScreen(vm, onDeleteAllData = { nav.navigate("delete-data") })
+            }
+            composable("delete-data") {
+                DeleteDataScreen(vm, onDone = { nav.popBackStack() })
             }
             composable("edit/{day}") { entry ->
                 val day = entry.arguments?.getString("day")?.toLongOrNull()

@@ -32,7 +32,8 @@ private fun typeLabel(t: RecordType) = when (t) {
 
 @Composable
 fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
-    val schedule by vm.schedule.collectAsStateWithLifecycle()
+    val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
+    val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
     val expected = schedule.expectedFor(Dates.mondayIndex(epochDay))
 
     var loaded by remember { mutableStateOf(false) }
@@ -101,7 +102,7 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
                 val hours = if (type == RecordType.SICK) expected else hoursText.toDoubleOrNull() ?: 0.0
                 vm.upsert(
                     DayRecord(
-                        epochDay = epochDay, type = type.name, hours = hours, confirmed = true,
+                        jobId = currentJobId, epochDay = epochDay, type = type.name, hours = hours, confirmed = true,
                         note = note.trim(),
                         rateOverride = if (type == RecordType.WORKED) rateText.toDoubleOrNull() else null
                     )

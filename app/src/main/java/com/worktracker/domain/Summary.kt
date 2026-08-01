@@ -1,6 +1,7 @@
 package com.worktracker.domain
 
 import com.worktracker.data.DayRecord
+import com.worktracker.data.Job
 import com.worktracker.data.RecordType
 import com.worktracker.pay.PayCalculator
 import com.worktracker.pay.PaySettings
@@ -109,6 +110,18 @@ object SummaryEngine {
         }
         return acc
     }
+
+    /** Combined summary across all jobs for a week (each job uses its own schedule/settings). */
+    fun combinedWeek(range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig): PeriodSummary =
+        jobs.fold(PeriodSummary.EMPTY) { acc, job ->
+            acc + weekSummary(range, allRecords.filter { it.jobId == job.id }, job.schedule(), job.paySettings(), config)
+        }
+
+    /** Combined summary across all jobs for a month. */
+    fun combinedMonth(range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig): PeriodSummary =
+        jobs.fold(PeriodSummary.EMPTY) { acc, job ->
+            acc + monthSummary(range, allRecords.filter { it.jobId == job.id }, job.schedule(), job.paySettings(), config)
+        }
 
     /** Compute gross (incl. SSP) and PAYE for one pay week's worth of cells. */
     private fun payForWeek(

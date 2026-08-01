@@ -1,26 +1,23 @@
 package com.worktracker.data
 
-import com.worktracker.pay.PayFrequency
-import com.worktracker.pay.PaySettings
-import com.worktracker.pay.PensionScheme
+import com.worktracker.notify.ReminderSettings
 import com.worktracker.pay.TaxYearConfig
-import com.worktracker.pay.WeeklySchedule
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Serialises everything the app holds (records + settings + rate config + schedule) to and from
- * JSON, so a user can back up and restore their data. Pure string in/out — file IO is handled by
- * the caller via the Storage Access Framework.
+ * Serialises everything the app holds (jobs + their records + global rate config + reminders)
+ * to and from JSON, so a user can back up and restore. Pure string in/out — file IO is handled
+ * by the caller via the Storage Access Framework.
  */
 object BackupManager {
-    const val VERSION = 1
+    const val VERSION = 2
 
     data class Snapshot(
+        val jobs: List<Job>,
         val records: List<DayRecord>,
-        val settings: PaySettings,
         val config: TaxYearConfig,
-        val schedule: WeeklySchedule
+        val reminders: ReminderSettings
     )
 
     fun export(snapshot: Snapshot): String {
@@ -28,73 +25,92 @@ object BackupManager {
         root.put("backupVersion", VERSION)
         root.put("exportedAt", System.currentTimeMillis())
 
-        val s = snapshot.settings
-        root.put("settings", JSONObject().apply {
-            put("hourlyRate", s.hourlyRate)
-            put("taxCode", s.taxCode)
-            put("pensionScheme", s.pensionScheme.name)
-            put("pensionPercent", s.pensionPercent)
-            put("overtimeMultiplier", s.overtimeMultiplier)
-            put("workStartEpochDay", s.workStartEpochDay)
-            put("leaveEntitlementDays", s.leaveEntitlementDays)
-            put("leaveYearStartMonth", s.leaveYearStartMonth)
-            put("leaveYearStartDay", s.leaveYearStartDay)
+        root.put("jobs", JSONArray().apply {
+            snapshot.jobs.forEach { j ->
+                put(JSONObject().apply {
+                    put("id", j.id); put("name", j.name); put("position", j.position)
+                    put("hourlyRate", j.hourlyRate); put("taxCode", j.taxCode)
+                    put("pensionScheme", j.pensionScheme); put("pensionPercent", j.pensionPercent)
+                    put("overtimeMultiplier", j.overtimeMultiplier); put("workStartEpochDay", j.workStartEpochDay)
+                    put("leaveEntitlementDays", j.leaveEntitlementDays)
+                    put("leaveYearStartMonth", j.leaveYearStartMonth); put("leaveYearStartDay", j.leaveYearStartDay)
+                    put("scheduleCsv", j.scheduleCsv)
+                })
+            }
+        })
+
+        root.put("records", JSONArray().apply {
+            snapshot.records.forEach { r ->
+                put(JSONObject().apply {
+                    put("jobId", r.jobId); put("epochDay", r.epochDay); put("type", r.type)
+                    put("hours", r.hours); put("confirmed", r.confirmed); put("note", r.note)
+                    if (r.rateOverride != null) put("rateOverride", r.rateOverride)
+                })
+            }
         })
 
         val c = snapshot.config
         root.put("taxConfig", JSONObject().apply {
             put("taxYearLabel", c.taxYearLabel)
-            put("personalAllowance", c.personalAllowance)
-            put("basicRateLimit", c.basicRateLimit)
+            put("personalAllowance", c.personalAllowance); put("basicRateLimit", c.basicRateLimit)
             put("additionalRateThreshold", c.additionalRateThreshold)
-            put("basicRate", c.basicRate)
-            put("higherRate", c.higherRate)
-            put("additionalRate", c.additionalRate)
+            put("basicRate", c.basicRate); put("higherRate", c.higherRate); put("additionalRate", c.additionalRate)
             put("allowanceTaperThreshold", c.allowanceTaperThreshold)
-            put("niPrimaryThreshold", c.niPrimaryThreshold)
-            put("niUpperEarningsLimit", c.niUpperEarningsLimit)
-            put("niMainRate", c.niMainRate)
-            put("niAdditionalRate", c.niAdditionalRate)
-            put("sspWeeklyRate", c.sspWeeklyRate)
-            put("sspPercentOfAwe", c.sspPercentOfAwe)
+            put("niPrimaryThreshold", c.niPrimaryThreshold); put("niUpperEarningsLimit", c.niUpperEarningsLimit)
+            put("niMainRate", c.niMainRate); put("niAdditionalRate", c.niAdditionalRate)
+            put("sspWeeklyRate", c.sspWeeklyRate); put("sspPercentOfAwe", c.sspPercentOfAwe)
         })
 
-        root.put("schedule", JSONArray(snapshot.schedule.hours))
-
-        root.put("records", JSONArray().apply {
-            snapshot.records.forEach { r ->
-                put(JSONObject().apply {
-                    put("epochDay", r.epochDay)
-                    put("type", r.type)
-                    put("hours", r.hours)
-                    put("confirmed", r.confirmed)
-                    put("note", r.note)
-                    if (r.rateOverride != null) put("rateOverride", r.rateOverride)
-                })
-            }
+        val rem = snapshot.reminders
+        root.put("reminders", JSONObject().apply {
+            put("dailyConfirm", rem.dailyConfirm); put("weeklyConfirm", rem.weeklyConfirm)
+            put("leaveReminder", rem.leaveReminder); put("reminderHour", rem.reminderHour)
+            put("weeklyDayIndex", rem.weeklyDayIndex)
         })
         return root.toString(2)
     }
 
-    /** Parses a backup. Missing fields fall back to defaults so partial/old files still load. */
     fun import(json: String): Snapshot {
         val root = JSONObject(json)
-        val d = PaySettings()
-        val settings = root.optJSONObject("settings")?.let { o ->
-            PaySettings(
-                hourlyRate = o.optDouble("hourlyRate", d.hourlyRate),
-                payFrequency = PayFrequency.WEEKLY,
-                taxCode = o.optString("taxCode", d.taxCode),
-                pensionScheme = runCatching { PensionScheme.valueOf(o.optString("pensionScheme", d.pensionScheme.name)) }
-                    .getOrDefault(d.pensionScheme),
-                pensionPercent = o.optDouble("pensionPercent", d.pensionPercent),
-                overtimeMultiplier = o.optDouble("overtimeMultiplier", d.overtimeMultiplier),
-                workStartEpochDay = o.optLong("workStartEpochDay", d.workStartEpochDay),
-                leaveEntitlementDays = o.optDouble("leaveEntitlementDays", d.leaveEntitlementDays),
-                leaveYearStartMonth = o.optInt("leaveYearStartMonth", d.leaveYearStartMonth),
-                leaveYearStartDay = o.optInt("leaveYearStartDay", d.leaveYearStartDay)
-            )
-        } ?: d
+
+        val jobs = mutableListOf<Job>()
+        root.optJSONArray("jobs")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val d = Job()
+                jobs.add(Job(
+                    id = o.optLong("id", 0L),
+                    name = o.optString("name", d.name),
+                    position = o.optInt("position", i),
+                    hourlyRate = o.optDouble("hourlyRate", d.hourlyRate),
+                    taxCode = o.optString("taxCode", d.taxCode),
+                    pensionScheme = o.optString("pensionScheme", d.pensionScheme),
+                    pensionPercent = o.optDouble("pensionPercent", d.pensionPercent),
+                    overtimeMultiplier = o.optDouble("overtimeMultiplier", d.overtimeMultiplier),
+                    workStartEpochDay = o.optLong("workStartEpochDay", d.workStartEpochDay),
+                    leaveEntitlementDays = o.optDouble("leaveEntitlementDays", d.leaveEntitlementDays),
+                    leaveYearStartMonth = o.optInt("leaveYearStartMonth", d.leaveYearStartMonth),
+                    leaveYearStartDay = o.optInt("leaveYearStartDay", d.leaveYearStartDay),
+                    scheduleCsv = o.optString("scheduleCsv", d.scheduleCsv)
+                ))
+            }
+        }
+
+        val records = mutableListOf<DayRecord>()
+        root.optJSONArray("records")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                records.add(DayRecord(
+                    jobId = o.optLong("jobId", jobs.firstOrNull()?.id ?: 1L),
+                    epochDay = o.getLong("epochDay"),
+                    type = o.getString("type"),
+                    hours = o.optDouble("hours", 0.0),
+                    confirmed = o.optBoolean("confirmed", true),
+                    note = o.optString("note", ""),
+                    rateOverride = if (o.has("rateOverride")) o.optDouble("rateOverride") else null
+                ))
+            }
+        }
 
         val dc = TaxYearConfig()
         val config = root.optJSONObject("taxConfig")?.let { o ->
@@ -116,27 +132,17 @@ object BackupManager {
             )
         } ?: dc
 
-        val schedule = root.optJSONArray("schedule")?.let { arr ->
-            val hours = (0 until arr.length()).map { arr.optDouble(it, 0.0) }
-            if (hours.size == 7) WeeklySchedule(hours) else WeeklySchedule()
-        } ?: WeeklySchedule()
+        val dr = ReminderSettings()
+        val reminders = root.optJSONObject("reminders")?.let { o ->
+            ReminderSettings(
+                dailyConfirm = o.optBoolean("dailyConfirm", dr.dailyConfirm),
+                weeklyConfirm = o.optBoolean("weeklyConfirm", dr.weeklyConfirm),
+                leaveReminder = o.optBoolean("leaveReminder", dr.leaveReminder),
+                reminderHour = o.optInt("reminderHour", dr.reminderHour),
+                weeklyDayIndex = o.optInt("weeklyDayIndex", dr.weeklyDayIndex)
+            )
+        } ?: dr
 
-        val records = mutableListOf<DayRecord>()
-        root.optJSONArray("records")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                records.add(
-                    DayRecord(
-                        epochDay = o.getLong("epochDay"),
-                        type = o.getString("type"),
-                        hours = o.optDouble("hours", 0.0),
-                        confirmed = o.optBoolean("confirmed", true),
-                        note = o.optString("note", ""),
-                        rateOverride = if (o.has("rateOverride")) o.optDouble("rateOverride") else null
-                    )
-                )
-            }
-        }
-        return Snapshot(records, settings, config, schedule)
+        return Snapshot(jobs, records, config, reminders)
     }
 }

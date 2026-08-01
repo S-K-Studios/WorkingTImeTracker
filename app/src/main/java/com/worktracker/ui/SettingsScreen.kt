@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,25 +39,86 @@ import com.worktracker.util.Format
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
-    val settings by vm.paySettings.collectAsStateWithLifecycle()
+fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
+    val ios = LocalIos.current
+    val settings by vm.currentSettings.collectAsStateWithLifecycle()
     val config by vm.taxConfig.collectAsStateWithLifecycle()
-    val schedule by vm.schedule.collectAsStateWithLifecycle()
+    val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
+    val jobs by vm.jobs.collectAsStateWithLifecycle()
+    val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
+    val currentName = jobs.firstOrNull { it.id == currentJobId }?.name ?: "—"
 
     IosScreen(title = "Settings") {
-        StartDateSection(settings, vm::updatePaySettings)
-        ScheduleSection(schedule, vm::updateSchedule)
-        PaySection(settings, vm::updatePaySettings)
-        LeaveSettingsSection(settings, vm::updatePaySettings)
+        JobsSection(vm)
+        SectionHeader("$currentName · settings")
+        StartDateSection(settings, vm::updateCurrentJobSettings)
+        ScheduleSection(schedule, vm::updateCurrentJobSchedule)
+        PaySection(settings, vm::updateCurrentJobSettings)
+        LeaveSettingsSection(settings, vm::updateCurrentJobSettings)
         RemindersSection(vm)
         RateTablesSection(config, vm::updateTaxConfig, vm::resetTaxConfig)
         BackupSection(vm)
+        Spacer(Modifier.height(20.dp))
+        ContentPadding { PlainButton("Delete all data", onClick = onDeleteAllData, destructive = true) }
         SectionFooter(
             "Changes save automatically. Fully offline — no ads, no tracking, no account. Your data " +
                 "stays on this device. Tax, NI and absence figures are estimates based on the editable " +
                 "${config.taxYearLabel} rates."
         )
     }
+}
+
+@Composable
+private fun JobsSection(vm: AppViewModel) {
+    val ios = LocalIos.current
+    val jobs by vm.jobs.collectAsStateWithLifecycle()
+    val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
+    var addOpen by remember { mutableStateOf(false) }
+    var renameOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
+
+    InsetGroup(
+        header = "Jobs",
+        footer = "Each job has its own schedule, pay and records. Pick one to view and edit it.",
+        rows = buildList<@Composable () -> Unit> {
+            jobs.forEach { job ->
+                add { SelectionRow(job.name, job.id == currentJobId) { vm.setCurrentJob(job.id) } }
+            }
+            add { NavRow("Add a job", titleColor = ios.blue, showChevron = false) { addOpen = true } }
+            add { NavRow("Rename current job", titleColor = ios.blue, showChevron = false) { renameOpen = true } }
+            if (jobs.size > 1) add { NavRow("Delete current job", titleColor = ios.red, showChevron = false) { deleteOpen = true } }
+        }
+    )
+
+    if (addOpen) TextPromptDialog("Add a job", "Job name", "") { name -> addOpen = false; if (name != null) vm.addJob(name) }
+    if (renameOpen) {
+        val current = jobs.firstOrNull { it.id == currentJobId }
+        TextPromptDialog("Rename job", "Job name", current?.name ?: "") { name ->
+            renameOpen = false; if (name != null && current != null) vm.renameJob(current.id, name)
+        }
+    }
+    if (deleteOpen) {
+        val current = jobs.firstOrNull { it.id == currentJobId }
+        AlertDialog(
+            onDismissRequest = { deleteOpen = false },
+            title = { Text("Delete job?") },
+            text = { Text("This permanently deletes \"${current?.name}\" and all of its records. This cannot be undone.") },
+            confirmButton = { TextButton(onClick = { deleteOpen = false; current?.let { vm.deleteJob(it.id) } }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun TextPromptDialog(title: String, label: String, initial: String, onDone: (String?) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = { onDone(null) },
+        title = { Text(title) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text(label) }, singleLine = true) },
+        confirmButton = { TextButton(onClick = { onDone(text.trim()) }, enabled = text.isNotBlank()) { Text("OK") } },
+        dismissButton = { TextButton(onClick = { onDone(null) }) { Text("Cancel") } }
+    )
 }
 
 @Composable
