@@ -53,18 +53,19 @@ object SummaryEngine {
         record?.rateOverride ?: settings.hourlyRate
 
     /**
-     * Build day cells for a list of days, pre-filling from the schedule. Days before
-     * [workStartEpochDay] (when set, i.e. > 0) are not pre-filled — they carry no expectation.
+     * Build day cells for a list of days, pre-filling from the rota (which may repeat over
+     * several weeks). Days before [workStartEpochDay] (when set, i.e. > 0) are not pre-filled —
+     * they carry no expectation.
      */
     fun buildCells(
         days: List<Long>,
         records: Map<Long, DayRecord>,
-        schedule: WeeklySchedule,
+        rota: Rota,
         workStartEpochDay: Long = 0L
     ): List<DayCell> =
         days.map { day ->
             val beforeStart = workStartEpochDay > 0L && day < workStartEpochDay
-            val expected = if (beforeStart) 0.0 else schedule.expectedFor(Dates.mondayIndex(day))
+            val expected = if (beforeStart) 0.0 else rota.expectedFor(day)
             val rec = records[day]
             when (rec?.recordType) {
                 RecordType.WORKED -> DayCell(day,
@@ -84,12 +85,13 @@ object SummaryEngine {
     fun weekSummary(
         range: DayRange,
         allRecords: List<DayRecord>,
-        schedule: WeeklySchedule,
+        rota: Rota,
         settings: PaySettings,
         config: TaxYearConfig
     ): PeriodSummary {
         val byDay = allRecords.associateBy { it.epochDay }
-        val cells = buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
+        val cells = buildCells(range.days(), byDay, rota, settings.workStartEpochDay)
+        val schedule = rota.forWeek(range.startEpochDay)
         return payForWeek(cells, schedule, settings, config)
     }
 
@@ -100,16 +102,16 @@ object SummaryEngine {
     fun monthSummary(
         range: DayRange,
         allRecords: List<DayRecord>,
-        schedule: WeeklySchedule,
+        rota: Rota,
         settings: PaySettings,
         config: TaxYearConfig
     ): PeriodSummary {
         val byDay = allRecords.associateBy { it.epochDay }
         val weeks = range.days().groupBy { Dates.weekOf(it).startEpochDay }
         var acc = PeriodSummary.EMPTY
-        for ((_, days) in weeks) {
-            val cells = buildCells(days, byDay, schedule, settings.workStartEpochDay)
-            acc = acc + payForWeek(cells, schedule, settings, config)
+        for ((weekStart, days) in weeks) {
+            val cells = buildCells(days, byDay, rota, settings.workStartEpochDay)
+            acc = acc + payForWeek(cells, rota.forWeek(weekStart), settings, config)
         }
         return acc
     }
@@ -118,7 +120,7 @@ object SummaryEngine {
     fun taxYearToDate(
         todayEpochDay: Long,
         allRecords: List<DayRecord>,
-        schedule: WeeklySchedule,
+        rota: Rota,
         settings: PaySettings,
         configSet: com.worktracker.pay.TaxConfigSet
     ): PeriodSummary {
@@ -129,7 +131,7 @@ object SummaryEngine {
         var acc = PeriodSummary.EMPTY
         while (weekStart <= lastWeekStart) {
             val range = DayRange(weekStart, weekStart + 7)
-            acc = acc + weekSummary(range, allRecords, schedule, settings, configSet.forEpochDay(weekStart))
+            acc = acc + weekSummary(range, allRecords, rota, settings, configSet.forEpochDay(weekStart))
             weekStart += 7
         }
         return acc
@@ -142,19 +144,19 @@ object SummaryEngine {
         jobs: List<Job>,
         configSet: com.worktracker.pay.TaxConfigSet
     ): PeriodSummary = jobs.fold(PeriodSummary.EMPTY) { acc, job ->
-        acc + taxYearToDate(todayEpochDay, allRecords.filter { it.jobId == job.id }, job.schedule(), job.paySettings(), configSet)
+        acc + taxYearToDate(todayEpochDay, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), configSet)
     }
 
     /** Combined summary across all jobs for a week (each job uses its own schedule/settings). */
     fun combinedWeek(range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig): PeriodSummary =
         jobs.fold(PeriodSummary.EMPTY) { acc, job ->
-            acc + weekSummary(range, allRecords.filter { it.jobId == job.id }, job.schedule(), job.paySettings(), config)
+            acc + weekSummary(range, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), config)
         }
 
     /** Combined summary across all jobs for a month. */
     fun combinedMonth(range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig): PeriodSummary =
         jobs.fold(PeriodSummary.EMPTY) { acc, job ->
-            acc + monthSummary(range, allRecords.filter { it.jobId == job.id }, job.schedule(), job.paySettings(), config)
+            acc + monthSummary(range, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), config)
         }
 
     /** Compute gross (incl. SSP) and PAYE for one pay week's worth of cells. */

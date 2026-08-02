@@ -7,6 +7,7 @@ import com.worktracker.data.BackupManager
 import com.worktracker.data.DayRecord
 import com.worktracker.data.Job
 import com.worktracker.data.Repository
+import com.worktracker.domain.Rota
 import com.worktracker.notify.NotificationHelper
 import com.worktracker.notify.ReminderScheduler
 import com.worktracker.notify.ReminderSettings
@@ -14,6 +15,7 @@ import com.worktracker.pay.PaySettings
 import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
+import com.worktracker.widget.WorkTrackerWidget
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -41,6 +43,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val currentSchedule: StateFlow<WeeklySchedule> =
         currentJob.map { it?.schedule() ?: WeeklySchedule() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WeeklySchedule())
+    val currentRota: StateFlow<Rota> =
+        currentJob.map { it?.rota() ?: Rota.single(WeeklySchedule()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Rota.single(WeeklySchedule()))
     val recordsForCurrentJob: StateFlow<List<DayRecord>> =
         combine(allRecords, currentJobId) { rs, id -> rs.filter { it.jobId == id } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -52,38 +57,73 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init { viewModelScope.launch { repo.ensureSeeded() } }
 
-    fun completeOnboarding(hourlyRate: Double?, workStartEpochDay: Long) = viewModelScope.launch {
+    private suspend fun refreshWidget() = WorkTrackerWidget.refresh(getApplication())
+
+    fun completeOnboarding(
+        hourlyRate: Double?,
+        workStartEpochDay: Long,
+        weeks: List<WeeklySchedule>,
+        anchorEpochDay: Long,
+        leaveEntitlementDays: Double?
+    ) = viewModelScope.launch {
         repo.ensureSeeded()
         repo.currentJob()?.let { job ->
             repo.updateJob(job.copy(
                 hourlyRate = hourlyRate ?: job.hourlyRate,
-                workStartEpochDay = workStartEpochDay
+                workStartEpochDay = workStartEpochDay,
+                leaveEntitlementDays = leaveEntitlementDays ?: job.leaveEntitlementDays,
+                scheduleCsv = weeks.getOrNull(0)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv,
+                scheduleCsv2 = weeks.getOrNull(1)?.let(Job.Companion::scheduleToCsv) ?: "",
+                scheduleCsv3 = weeks.getOrNull(2)?.let(Job.Companion::scheduleToCsv) ?: "",
+                scheduleCsv4 = weeks.getOrNull(3)?.let(Job.Companion::scheduleToCsv) ?: "",
+                rotationWeeks = weeks.size.coerceIn(1, 4),
+                rotationAnchorEpochDay = anchorEpochDay
             ))
         }
         repo.settings.setOnboarded()
+        refreshWidget()
     }
 
     // --- Jobs ---
-    fun setCurrentJob(id: Long) = repo.setCurrentJob(id)
-    fun addJob(name: String) = viewModelScope.launch { repo.setCurrentJob(repo.addJob(name)) }
+    fun setCurrentJob(id: Long) { repo.setCurrentJob(id); viewModelScope.launch { refreshWidget() } }
+    fun addJob(name: String) = viewModelScope.launch { repo.setCurrentJob(repo.addJob(name)); refreshWidget() }
     fun renameJob(id: Long, name: String) = viewModelScope.launch {
         repo.getJob(id)?.let { repo.updateJob(it.copy(name = name.ifBlank { it.name })) }
+        refreshWidget()
     }
-    fun deleteJob(id: Long) = viewModelScope.launch { repo.deleteJob(id) }
+    fun deleteJob(id: Long) = viewModelScope.launch { repo.deleteJob(id); refreshWidget() }
 
     fun updateCurrentJobSettings(s: PaySettings) = viewModelScope.launch {
         val job = currentJob.value ?: return@launch
-        repo.updateJob(Job.from(job.id, job.name, job.position, s, job.schedule()))
+        repo.updateJob(Job.from(job.id, job.name, job.position, s, job.schedule()).copy(
+            scheduleCsv2 = job.scheduleCsv2, scheduleCsv3 = job.scheduleCsv3, scheduleCsv4 = job.scheduleCsv4,
+            rotationWeeks = job.rotationWeeks, rotationAnchorEpochDay = job.rotationAnchorEpochDay
+        ))
+        refreshWidget()
     }
     fun updateCurrentJobSchedule(sch: WeeklySchedule) = viewModelScope.launch {
         val job = currentJob.value ?: return@launch
-        repo.updateJob(Job.from(job.id, job.name, job.position, job.paySettings(), sch))
+        repo.updateJob(job.copy(scheduleCsv = Job.scheduleToCsv(sch)))
+        refreshWidget()
+    }
+    /** Replace the job's full rota (1–4 weeks) and the anchor date used to pick a week. */
+    fun updateCurrentJobRota(weeks: List<WeeklySchedule>, anchorEpochDay: Long) = viewModelScope.launch {
+        val job = currentJob.value ?: return@launch
+        repo.updateJob(job.copy(
+            scheduleCsv = weeks.getOrNull(0)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv,
+            scheduleCsv2 = weeks.getOrNull(1)?.let(Job.Companion::scheduleToCsv) ?: "",
+            scheduleCsv3 = weeks.getOrNull(2)?.let(Job.Companion::scheduleToCsv) ?: "",
+            scheduleCsv4 = weeks.getOrNull(3)?.let(Job.Companion::scheduleToCsv) ?: "",
+            rotationWeeks = weeks.size.coerceIn(1, 4),
+            rotationAnchorEpochDay = anchorEpochDay
+        ))
+        refreshWidget()
     }
 
     // --- Records (current job) ---
     suspend fun getDay(epochDay: Long): DayRecord? = repo.getByDay(currentJobId.value, epochDay)
-    fun upsert(record: DayRecord) = viewModelScope.launch { repo.upsert(record) }
-    fun clearDay(epochDay: Long) = viewModelScope.launch { repo.deleteDay(currentJobId.value, epochDay) }
+    fun upsert(record: DayRecord) = viewModelScope.launch { repo.upsert(record); refreshWidget() }
+    fun clearDay(epochDay: Long) = viewModelScope.launch { repo.deleteDay(currentJobId.value, epochDay); refreshWidget() }
 
     // --- Global settings ---
     fun updateTaxConfig(c: TaxYearConfig) = repo.settings.updateTaxConfig(c)
@@ -96,9 +136,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         getApplication(), 1000, "Test reminder", "Notifications are working. You'll get reminders like this."
     )
 
-    fun clearCurrentJobRecords() = viewModelScope.launch { repo.clearJobRecords(currentJobId.value) }
-    fun clearAllData() = viewModelScope.launch { repo.clearAllData() }
+    fun clearCurrentJobRecords() = viewModelScope.launch { repo.clearJobRecords(currentJobId.value); refreshWidget() }
+    fun clearAllData() = viewModelScope.launch { repo.clearAllData(); refreshWidget() }
 
     suspend fun buildBackupJson(): String = BackupManager.export(repo.snapshot())
-    suspend fun restoreFromJson(json: String) = repo.restore(BackupManager.import(json))
+    suspend fun restoreFromJson(json: String) { repo.restore(BackupManager.import(json)); refreshWidget() }
 }

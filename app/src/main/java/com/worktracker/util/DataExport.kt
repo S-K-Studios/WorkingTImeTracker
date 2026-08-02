@@ -28,7 +28,7 @@ object DataExport {
         val body = records.sortedWith(compareBy({ it.jobId }, { it.epochDay })).mapNotNull { r ->
             val job = byId[r.jobId] ?: return@mapNotNull null
             val settings = job.paySettings()
-            val expected = job.schedule().expectedFor(Dates.mondayIndex(r.epochDay))
+            val expected = job.rota().expectedFor(r.epochDay)
             val rate = SummaryEngine.rateFor(r, settings)
             val dayPay = when (r.recordType) {
                 RecordType.WORKED -> r.paidHours * rate

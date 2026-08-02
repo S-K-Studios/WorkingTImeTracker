@@ -26,7 +26,7 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val allRecords by vm.allRecords.collectAsStateWithLifecycle()
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
     val configSet by vm.taxConfigSet.collectAsStateWithLifecycle()
-    val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
+    val rota by vm.currentRota.collectAsStateWithLifecycle()
 
     var combined by rememberSaveable { mutableStateOf(false) }
     val today = Dates.today()
@@ -50,18 +50,18 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
 
         val records = remember(allRecords, currentJobId) { allRecords.filter { it.jobId == currentJobId } }
         val byDay = remember(records) { records.associateBy { it.epochDay } }
-        val cells = remember(records, schedule, settings) {
-            SummaryEngine.buildCells(week.days(), byDay, schedule, settings.workStartEpochDay)
+        val cells = remember(records, rota, settings) {
+            SummaryEngine.buildCells(week.days(), byDay, rota, settings.workStartEpochDay)
         }
-        val summary = remember(records, schedule, settings, config) {
-            SummaryEngine.weekSummary(week, records, schedule, settings, config)
+        val summary = remember(records, rota, settings, config) {
+            SummaryEngine.weekSummary(week, records, rota, settings, config)
         }
         val leave = remember(records, settings, today) { LeaveEngine.summarise(records, settings, today) }
         val pendingDays = cells.filter { it.status == DayStatus.WORKED_PENDING && it.expectedHours > 0.0 }
 
         SummarySection(header = range, footer = "Tax, NI, holiday & sick pay are estimates (${config.taxYearLabel} rates), not a payslip.", s = summary)
-        val ytd = remember(records, schedule, settings, configSet) {
-            SummaryEngine.taxYearToDate(today, records, schedule, settings, configSet)
+        val ytd = remember(records, rota, settings, configSet) {
+            SummaryEngine.taxYearToDate(today, records, rota, settings, configSet)
         }
         TaxYearCard(ytd, configSet.forEpochDay(today).taxYearLabel)
         LeaveSection(leave)

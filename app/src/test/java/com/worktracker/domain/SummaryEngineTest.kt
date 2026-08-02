@@ -16,6 +16,7 @@ class SummaryEngineTest {
     private val config = TaxYearConfig()
     private val settings = PaySettings(hourlyRate = 10.0, pensionScheme = PensionScheme.NONE, pensionPercent = 0.0)
     private val schedule = WeeklySchedule(listOf(8.0, 8.0, 8.0, 8.0, 8.0, 0.0, 0.0)) // 40h Mon-Fri
+    private val rota = Rota.single(schedule)
     private val week = Dates.weekOf(Dates.today())
     private val days = week.days() // Mon..Sun epoch-days
 
@@ -25,7 +26,7 @@ class SummaryEngineTest {
     @Test
     fun fiveWorkedDays_grossMatchesRateTimesHours() {
         val recs = (0..4).map { worked(it) }
-        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        val s = SummaryEngine.weekSummary(week, recs, rota,settings, config)
         assertEquals(40.0, s.workedHours, 0.001)
         assertEquals(0.0, s.pendingHours, 0.001)
         assertEquals(PayCalculator.forPeriod(400.0, settings, config).gross, s.gross, 0.01)
@@ -33,7 +34,7 @@ class SummaryEngineTest {
 
     @Test
     fun noRecords_allPendingNoPay() {
-        val s = SummaryEngine.weekSummary(week, emptyList(), schedule, settings, config)
+        val s = SummaryEngine.weekSummary(week, emptyList(), rota,settings, config)
         assertEquals(0.0, s.workedHours, 0.001)
         assertEquals(40.0, s.pendingHours, 0.001) // 5 x 8h expected, unconfirmed
         assertEquals(0.0, s.gross, 0.001)
@@ -43,7 +44,7 @@ class SummaryEngineTest {
     fun annualLeave_paidAtNormalRate() {
         val recs = (0..3).map { worked(it) } +
             DayRecord(1L, days[4], RecordType.ANNUAL_LEAVE.name, 8.0, confirmed = true)
-        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        val s = SummaryEngine.weekSummary(week, recs, rota,settings, config)
         assertEquals(32.0, s.workedHours, 0.001)
         assertEquals(8.0, s.annualLeaveHours, 0.001)
         // Leave paid same as work: gross still equals a full 40h at £10.
@@ -55,7 +56,7 @@ class SummaryEngineTest {
         // 10h worked on an 8h scheduled day, overtime x1.5, £10/h.
         val ot = settings.copy(overtimeMultiplier = 1.5)
         val recs = listOf(DayRecord(1L, days[0], RecordType.WORKED.name, 10.0, confirmed = true))
-        val s = SummaryEngine.weekSummary(week, recs, schedule, ot, config)
+        val s = SummaryEngine.weekSummary(week, recs, rota,ot, config)
         // 8*10 + 2*10*1.5 = 110
         assertEquals(PayCalculator.forPeriod(110.0, ot, config).gross, s.gross, 0.01)
     }
@@ -63,7 +64,7 @@ class SummaryEngineTest {
     @Test
     fun bankHoliday_paidAtNormalRateNotCountedAsLeave() {
         val recs = listOf(DayRecord(1L, days[0], RecordType.BANK_HOLIDAY.name, 8.0, confirmed = true))
-        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        val s = SummaryEngine.weekSummary(week, recs, rota,settings, config)
         assertEquals(8.0, s.bankHolidayHours, 0.001)
         assertEquals(0.0, s.annualLeaveHours, 0.001)
         assertEquals(PayCalculator.forPeriod(80.0, settings, config).gross, s.gross, 0.01)
@@ -72,7 +73,7 @@ class SummaryEngineTest {
     @Test
     fun induction_paidAtNormalRate() {
         val recs = listOf(DayRecord(1L, days[0], RecordType.INDUCTION.name, 8.0, confirmed = true))
-        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        val s = SummaryEngine.weekSummary(week, recs, rota,settings, config)
         assertEquals(8.0, s.inductionHours, 0.001)
         assertEquals(PayCalculator.forPeriod(80.0, settings, config).gross, s.gross, 0.01)
     }
@@ -81,7 +82,7 @@ class SummaryEngineTest {
     fun unpaidBreak_reducesPaidHoursAndGross() {
         // 8h worked with a 30-minute unpaid break -> 7.5 paid hours at £10 = £75.
         val recs = listOf(DayRecord(1L, days[0], RecordType.WORKED.name, 8.0, confirmed = true, breakMinutes = 30))
-        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        val s = SummaryEngine.weekSummary(week, recs, rota,settings, config)
         assertEquals(7.5, s.workedHours, 0.001)
         assertEquals(PayCalculator.forPeriod(75.0, settings, config).gross, s.gross, 0.01)
     }
@@ -89,7 +90,7 @@ class SummaryEngineTest {
     @Test
     fun workStartDate_excludesEarlierDays() {
         // Start on Wednesday: Mon/Tue are not pre-filled (no expectation, not pending).
-        val s = SummaryEngine.weekSummary(week, emptyList(), schedule, settings.copy(workStartEpochDay = days[2]), config)
+        val s = SummaryEngine.weekSummary(week, emptyList(), rota,settings.copy(workStartEpochDay = days[2]), config)
         assertEquals(24.0, s.expectedHours, 0.001) // Wed/Thu/Fri only
         assertEquals(24.0, s.pendingHours, 0.001)
     }
@@ -98,11 +99,29 @@ class SummaryEngineTest {
     fun sickDay_paysStatutorySickPay() {
         val recs = (0..3).map { worked(it) } +
             DayRecord(1L, days[4], RecordType.SICK.name, 8.0, confirmed = true)
-        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        val s = SummaryEngine.weekSummary(week, recs, rota,settings, config)
         assertEquals(1, s.sickDays)
         // AWE = 40h * £10 = £400; 80% = £320; min(£123.25, £320) = £123.25; /5 working days = £24.65
         assertEquals(24.65, s.ssp, 0.01)
         // Gross = 32h worked (£320) + SSP (£24.65)
         assertEquals(PayCalculator.forPeriod(344.65, settings, config).gross, s.gross, 0.01)
+    }
+
+    @Test
+    fun twoWeekRota_alternatesExpectedHoursByWeek() {
+        val weekA = WeeklySchedule(listOf(8.0, 8.0, 8.0, 8.0, 8.0, 0.0, 0.0)) // 40h
+        val weekB = WeeklySchedule(listOf(4.0, 4.0, 4.0, 4.0, 4.0, 0.0, 0.0)) // 20h
+        val rota2 = Rota(listOf(weekA, weekB), anchorEpochDay = week.startEpochDay)
+
+        val sameWeek = SummaryEngine.weekSummary(week, emptyList(), rota2, settings, config)
+        assertEquals(40.0, sameWeek.expectedHours, 0.001)
+
+        val nextWeek = Dates.weekOffset(week.startEpochDay + 7, 0)
+        val alternateWeek = SummaryEngine.weekSummary(nextWeek, emptyList(), rota2, settings, config)
+        assertEquals(20.0, alternateWeek.expectedHours, 0.001)
+
+        val weekAfterThat = Dates.weekOffset(week.startEpochDay + 14, 0)
+        val backToA = SummaryEngine.weekSummary(weekAfterThat, emptyList(), rota2, settings, config)
+        assertEquals(40.0, backToA.expectedHours, 0.001)
     }
 }

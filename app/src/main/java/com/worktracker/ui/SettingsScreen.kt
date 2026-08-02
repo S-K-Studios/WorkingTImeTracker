@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.worktracker.data.Job
 import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionScheme
 import com.worktracker.pay.TaxConfigSet
@@ -45,7 +46,7 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
     val ios = LocalIos.current
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
     val configSet by vm.taxConfigSet.collectAsStateWithLifecycle()
-    val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
+    val currentJobObj by vm.currentJob.collectAsStateWithLifecycle()
     val jobs by vm.jobs.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
     val currentName = jobs.firstOrNull { it.id == currentJobId }?.name ?: "—"
@@ -54,7 +55,7 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         JobsSection(vm)
         SectionHeader("$currentName · settings")
         StartDateSection(settings, vm::updateCurrentJobSettings)
-        ScheduleSection(schedule, vm::updateCurrentJobSchedule)
+        ScheduleSection(currentJobObj, vm::updateCurrentJobRota)
         PaySection(settings, vm::updateCurrentJobSettings)
         LeaveSettingsSection(settings, vm::updateCurrentJobSettings)
         RemindersSection(vm)
@@ -160,18 +161,74 @@ private fun StartDateSection(settings: PaySettings, onSave: (PaySettings) -> Uni
 }
 
 @Composable
-private fun ScheduleSection(schedule: WeeklySchedule, onSave: (WeeklySchedule) -> Unit) {
+private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Weekly schedule", expanded) { expanded = !expanded }
-    if (!expanded) return
-    val fields = remember { schedule.hours.map { mutableStateOf(Format.plain(it)) } }
-    fun save() = onSave(WeeklySchedule(fields.map { it.value.toDoubleOrNull() ?: 0.0 }))
+    if (!expanded || job == null) return
+    val context = LocalContext.current
+
+    var patternLength by remember(job.id) { mutableStateOf(job.rotationWeeks.coerceIn(1, 4)) }
+    val weekFields = remember(job.id) {
+        (1..4).map { n -> job.scheduleWeek(n).hours.map { mutableStateOf(Format.plain(it)) } }
+    }
+    var weekTab by rememberSaveable(job.id) { mutableStateOf(0) }
+    var anchor by remember(job.id) {
+        mutableStateOf(if (job.rotationAnchorEpochDay > 0L) job.rotationAnchorEpochDay else job.workStartEpochDay)
+    }
+
+    fun save() {
+        val weeks = (0 until patternLength).map { i ->
+            WeeklySchedule(weekFields[i].map { it.value.toDoubleOrNull() ?: 0.0 })
+        }
+        onSaveRota(weeks, anchor)
+    }
+
+    fun openAnchorPicker() {
+        val base = if (anchor > 0L) java.time.LocalDate.ofEpochDay(anchor) else java.time.LocalDate.now()
+        android.app.DatePickerDialog(
+            context,
+            { _, y, m, d -> anchor = java.time.LocalDate.of(y, m + 1, d).toEpochDay(); save() },
+            base.year, base.monthValue - 1, base.dayOfMonth
+        ).show()
+    }
+
+    Spacer(Modifier.height(4.dp))
+    ContentPadding {
+        SegmentedControl(listOf("1 wk", "2 wk", "3 wk", "4 wk"), patternLength - 1) {
+            patternLength = it + 1
+            if (weekTab > patternLength - 1) weekTab = 0
+            save()
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+
+    if (patternLength > 1) {
+        ContentPadding {
+            SegmentedControl((1..patternLength).map { "Week $it" }, weekTab) { weekTab = it }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+
     InsetGroup(
-        footer = "Expected hours per day. This pattern repeats every week — 0 = a non-working day.",
+        footer = if (patternLength == 1) "Expected hours per day. This pattern repeats every week — 0 = a non-working day."
+        else "Expected hours for Week ${weekTab + 1} of the $patternLength-week pattern — 0 = a non-working day.",
         rows = WeeklySchedule.DAY_LABELS.mapIndexed { i, label ->
-            { InlineFieldRow(dayName(label), fields[i].value, KeyboardType.Decimal) { fields[i].value = num(it); save() } }
+            {
+                InlineFieldRow(dayName(label), weekFields[weekTab][i].value, KeyboardType.Decimal) {
+                    weekFields[weekTab][i].value = num(it); save()
+                }
+            }
         }
     )
+
+    if (patternLength > 1) {
+        InsetGroup(
+            footer = "Which week is \"Week 1\"? Pick any date that falls in it — used to work out which week applies today.",
+            rows = listOf {
+                NavRow("Week 1 falls on", value = if (anchor > 0L) Format.day(anchor) else "This week", onClick = ::openAnchorPicker)
+            }
+        )
+    }
 }
 
 @Composable

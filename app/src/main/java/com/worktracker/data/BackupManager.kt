@@ -35,6 +35,9 @@ object BackupManager {
                     put("leaveEntitlementDays", j.leaveEntitlementDays)
                     put("leaveYearStartMonth", j.leaveYearStartMonth); put("leaveYearStartDay", j.leaveYearStartDay)
                     put("scheduleCsv", j.scheduleCsv)
+                    put("rotationWeeks", j.rotationWeeks)
+                    put("scheduleCsv2", j.scheduleCsv2); put("scheduleCsv3", j.scheduleCsv3); put("scheduleCsv4", j.scheduleCsv4)
+                    put("rotationAnchorEpochDay", j.rotationAnchorEpochDay)
                 })
             }
         })
@@ -82,7 +85,12 @@ object BackupManager {
                     leaveEntitlementDays = o.optDouble("leaveEntitlementDays", d.leaveEntitlementDays),
                     leaveYearStartMonth = o.optInt("leaveYearStartMonth", d.leaveYearStartMonth),
                     leaveYearStartDay = o.optInt("leaveYearStartDay", d.leaveYearStartDay),
-                    scheduleCsv = o.optString("scheduleCsv", d.scheduleCsv)
+                    scheduleCsv = o.optString("scheduleCsv", d.scheduleCsv),
+                    rotationWeeks = o.optInt("rotationWeeks", d.rotationWeeks),
+                    scheduleCsv2 = o.optString("scheduleCsv2", d.scheduleCsv2),
+                    scheduleCsv3 = o.optString("scheduleCsv3", d.scheduleCsv3),
+                    scheduleCsv4 = o.optString("scheduleCsv4", d.scheduleCsv4),
+                    rotationAnchorEpochDay = o.optLong("rotationAnchorEpochDay", d.rotationAnchorEpochDay)
                 ))
             }
         }

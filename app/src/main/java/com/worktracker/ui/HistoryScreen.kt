@@ -44,7 +44,7 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val allRecords by vm.allRecords.collectAsStateWithLifecycle()
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
     val configSet by vm.taxConfigSet.collectAsStateWithLifecycle()
-    val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
+    val rota by vm.currentRota.collectAsStateWithLifecycle()
 
     var monthly by rememberSaveable { mutableStateOf(false) }
     var offset by rememberSaveable { mutableIntStateOf(0) }
@@ -98,11 +98,11 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
             return@IosScreen
         }
 
-        val summary = remember(records, schedule, settings, config, monthly, offset) {
-            if (monthly) SummaryEngine.monthSummary(range, records, schedule, settings, config)
-            else SummaryEngine.weekSummary(range, records, schedule, settings, config)
+        val summary = remember(records, rota, settings, config, monthly, offset) {
+            if (monthly) SummaryEngine.monthSummary(range, records, rota, settings, config)
+            else SummaryEngine.weekSummary(range, records, rota, settings, config)
         }
-        val cells = SummaryEngine.buildCells(range.days(), byDay, schedule, settings.workStartEpochDay)
+        val cells = SummaryEngine.buildCells(range.days(), byDay, rota, settings.workStartEpochDay)
 
         // Day view first (calendar for a month, a 7-day list for a week)…
         if (monthly) {

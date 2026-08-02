@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.data.DayRecord
 import com.worktracker.data.RecordType
-import com.worktracker.util.Dates
 import com.worktracker.util.Format
 
 private val TYPE_ORDER = listOf(
@@ -32,9 +31,9 @@ private fun typeLabel(t: RecordType) = when (t) {
 
 @Composable
 fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
-    val schedule by vm.currentSchedule.collectAsStateWithLifecycle()
+    val rota by vm.currentRota.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
-    val expected = schedule.expectedFor(Dates.mondayIndex(epochDay))
+    val expected = rota.expectedFor(epochDay)
 
     var loaded by remember { mutableStateOf(false) }
     var type by remember { mutableStateOf(RecordType.WORKED) }

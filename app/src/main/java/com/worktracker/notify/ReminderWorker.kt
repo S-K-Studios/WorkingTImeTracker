@@ -26,22 +26,23 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val job = repo.currentJob() ?: return Result.success()
         val settings = job.paySettings()
         val config = repo.settings.taxConfigSet.value.forToday()
-        val schedule = job.schedule()
+        val rota = job.rota()
         val records = repo.allRecordsOnce().filter { it.jobId == job.id }
 
         val today = Dates.today()
         val mondayIndex = Dates.mondayIndex(today)
+        val expectedToday = rota.expectedFor(today)
 
         val started = settings.workStartEpochDay == 0L || today >= settings.workStartEpochDay
         // Daily: nudge to confirm today's hours if it's a working day and not yet confirmed.
-        if (rem.dailyConfirm && started && schedule.expectedFor(mondayIndex) > 0.0) {
+        if (rem.dailyConfirm && started && expectedToday > 0.0) {
             val todayRec = records.firstOrNull { it.epochDay == today }
             val needsConfirm = todayRec == null ||
                 (todayRec.recordType == RecordType.WORKED && !todayRec.confirmed)
             if (needsConfirm) {
                 NotificationHelper.notify(
                     applicationContext, 1001, "Confirm today's hours",
-                    "You're scheduled for ${Format.hours(schedule.expectedFor(mondayIndex))} today. Tap to confirm."
+                    "You're scheduled for ${Format.hours(expectedToday)} today. Tap to confirm."
                 )
             }
         }
@@ -49,7 +50,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // Weekly: on the chosen weekday, nudge about hours still to confirm this week.
         if (rem.weeklyConfirm && mondayIndex == rem.weeklyDayIndex) {
             val week = Dates.weekOf(today)
-            val summary = SummaryEngine.weekSummary(week, records, schedule, settings, config)
+            val summary = SummaryEngine.weekSummary(week, records, rota, settings, config)
             if (summary.pendingHours > 0.0) {
                 NotificationHelper.notify(
                     applicationContext, 1002, "Confirm this week's hours",

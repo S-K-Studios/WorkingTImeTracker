@@ -2,6 +2,7 @@ package com.worktracker.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.worktracker.domain.Rota
 import com.worktracker.pay.PayFrequency
 import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionScheme
@@ -10,6 +11,10 @@ import com.worktracker.pay.WeeklySchedule
 /**
  * A job. Each job carries its own pay settings and weekly schedule, and owns its own day records.
  * National figures (tax bands, NI, SSP) and reminders remain global, shared across all jobs.
+ *
+ * The schedule can repeat over 1–4 weeks (a "rota"): [scheduleCsv] is always week 1; weeks 2–4
+ * are only used when [rotationWeeks] says the pattern is that long. [rotationAnchorEpochDay] is
+ * any day inside week 1 of the pattern, used to work out which week applies to a given date.
  */
 @Entity(tableName = "jobs")
 data class Job(
@@ -25,7 +30,12 @@ data class Job(
     val leaveEntitlementDays: Double = 28.0,
     val leaveYearStartMonth: Int = 1,
     val leaveYearStartDay: Int = 1,
-    val scheduleCsv: String = "7.5,7.5,7.5,7.5,7.5,0.0,0.0"
+    val scheduleCsv: String = "7.5,7.5,7.5,7.5,7.5,0.0,0.0",
+    val rotationWeeks: Int = 1,
+    val scheduleCsv2: String = "",
+    val scheduleCsv3: String = "",
+    val scheduleCsv4: String = "",
+    val rotationAnchorEpochDay: Long = 0L
 ) {
     fun paySettings(): PaySettings = PaySettings(
         hourlyRate = hourlyRate,
@@ -40,15 +50,33 @@ data class Job(
         leaveYearStartDay = leaveYearStartDay
     )
 
-    fun schedule(): WeeklySchedule {
-        val hours = scheduleCsv.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+    fun schedule(): WeeklySchedule = parseCsv(scheduleCsv)
+
+    /** Week [n] (1-based) of the pattern. Falls back to week 1 if [n] wasn't configured. */
+    fun scheduleWeek(n: Int): WeeklySchedule = when (n) {
+        2 -> scheduleCsv2.takeIf { it.isNotBlank() }?.let(::parseCsv) ?: schedule()
+        3 -> scheduleCsv3.takeIf { it.isNotBlank() }?.let(::parseCsv) ?: schedule()
+        4 -> scheduleCsv4.takeIf { it.isNotBlank() }?.let(::parseCsv) ?: schedule()
+        else -> schedule()
+    }
+
+    /** This job's full repeating pattern, ready for the summary engine. */
+    fun rota(): Rota {
+        val n = rotationWeeks.coerceIn(1, 4)
+        val weeks = (1..n).map { scheduleWeek(it) }
+        val anchor = if (rotationAnchorEpochDay > 0L) rotationAnchorEpochDay else workStartEpochDay
+        return Rota(weeks, anchor)
+    }
+
+    private fun parseCsv(csv: String): WeeklySchedule {
+        val hours = csv.split(",").mapNotNull { it.trim().toDoubleOrNull() }
         return if (hours.size == 7) WeeklySchedule(hours) else WeeklySchedule()
     }
 
     companion object {
         fun scheduleToCsv(schedule: WeeklySchedule) = schedule.hours.joinToString(",")
 
-        /** Build a Job row from a name + settings + schedule. */
+        /** Build a Job row from a name + settings + schedule (single-week pattern). */
         fun from(id: Long, name: String, position: Int, settings: PaySettings, schedule: WeeklySchedule) = Job(
             id = id, name = name, position = position,
             hourlyRate = settings.hourlyRate,
