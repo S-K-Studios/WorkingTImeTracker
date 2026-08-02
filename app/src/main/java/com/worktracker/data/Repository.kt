@@ -47,6 +47,7 @@ class Repository private constructor(
 
     suspend fun currentJob(): Job? =
         jobDao.getById(settings.currentJobId.value) ?: jobDao.getAllOnce().firstOrNull()
+    suspend fun allJobsOnce(): List<Job> = jobDao.getAllOnce()
     suspend fun allRecordsOnce(): List<DayRecord> = dao.getAllOnce()
 
     suspend fun getByDay(jobId: Long, epochDay: Long): DayRecord? = dao.getByDay(jobId, epochDay)

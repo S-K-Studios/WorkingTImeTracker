@@ -37,13 +37,14 @@ data class PeriodSummary(
     val ssp: Double,
     val incomeTax: Double,
     val nationalInsurance: Double,
-    val pension: Double
+    val pension: Double,
+    val studentLoan: Double = 0.0
 ) {
-    val takeHome: Double get() = gross - incomeTax - nationalInsurance - pension
-    val totalDeductions: Double get() = incomeTax + nationalInsurance + pension
+    val takeHome: Double get() = gross - incomeTax - nationalInsurance - pension - studentLoan
+    val totalDeductions: Double get() = incomeTax + nationalInsurance + pension + studentLoan
 
     companion object {
-        val EMPTY = PeriodSummary(0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        val EMPTY = PeriodSummary(0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     }
 }
 
@@ -209,7 +210,8 @@ object SummaryEngine {
             ssp = round2(ssp),
             incomeTax = b.incomeTax,
             nationalInsurance = b.nationalInsurance,
-            pension = b.pension
+            pension = b.pension,
+            studentLoan = b.studentLoan
         )
     }
 
@@ -247,6 +249,7 @@ object SummaryEngine {
         ssp = ssp + o.ssp,
         incomeTax = incomeTax + o.incomeTax,
         nationalInsurance = nationalInsurance + o.nationalInsurance,
-        pension = pension + o.pension
+        pension = pension + o.pension,
+        studentLoan = studentLoan + o.studentLoan
     )
 }

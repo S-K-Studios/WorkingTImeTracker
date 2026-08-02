@@ -3,9 +3,12 @@ package com.worktracker.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.worktracker.domain.Rota
+import com.worktracker.pay.AgeBand
 import com.worktracker.pay.PayFrequency
 import com.worktracker.pay.PaySettings
+import com.worktracker.pay.PensionBasis
 import com.worktracker.pay.PensionScheme
+import com.worktracker.pay.StudentLoanPlan
 import com.worktracker.pay.WeeklySchedule
 
 /**
@@ -35,7 +38,11 @@ data class Job(
     val scheduleCsv2: String = "",
     val scheduleCsv3: String = "",
     val scheduleCsv4: String = "",
-    val rotationAnchorEpochDay: Long = 0L
+    val rotationAnchorEpochDay: Long = 0L,
+    val pensionBasis: String = PensionBasis.GROSS.name,
+    val studentLoanPlan: String = StudentLoanPlan.NONE.name,
+    val hasPostgradLoan: Boolean = false,
+    val ageBand: String = AgeBand.AGE_21_PLUS.name
 ) {
     fun paySettings(): PaySettings = PaySettings(
         hourlyRate = hourlyRate,
@@ -43,11 +50,15 @@ data class Job(
         taxCode = taxCode,
         pensionScheme = runCatching { PensionScheme.valueOf(pensionScheme) }.getOrDefault(PensionScheme.NET_PAY_ARRANGEMENT),
         pensionPercent = pensionPercent,
+        pensionBasis = runCatching { PensionBasis.valueOf(pensionBasis) }.getOrDefault(PensionBasis.GROSS),
         overtimeMultiplier = overtimeMultiplier,
         workStartEpochDay = workStartEpochDay,
         leaveEntitlementDays = leaveEntitlementDays,
         leaveYearStartMonth = leaveYearStartMonth,
-        leaveYearStartDay = leaveYearStartDay
+        leaveYearStartDay = leaveYearStartDay,
+        studentLoanPlan = runCatching { StudentLoanPlan.valueOf(studentLoanPlan) }.getOrDefault(StudentLoanPlan.NONE),
+        hasPostgradLoan = hasPostgradLoan,
+        ageBand = runCatching { AgeBand.valueOf(ageBand) }.getOrDefault(AgeBand.AGE_21_PLUS)
     )
 
     fun schedule(): WeeklySchedule = parseCsv(scheduleCsv)
@@ -88,7 +99,11 @@ data class Job(
             leaveEntitlementDays = settings.leaveEntitlementDays,
             leaveYearStartMonth = settings.leaveYearStartMonth,
             leaveYearStartDay = settings.leaveYearStartDay,
-            scheduleCsv = scheduleToCsv(schedule)
+            scheduleCsv = scheduleToCsv(schedule),
+            pensionBasis = settings.pensionBasis.name,
+            studentLoanPlan = settings.studentLoanPlan.name,
+            hasPostgradLoan = settings.hasPostgradLoan,
+            ageBand = settings.ageBand.name
         )
     }
 }

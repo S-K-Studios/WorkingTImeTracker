@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [DayRecord::class, Job::class], version = 5, exportSchema = false)
+@Database(entities = [DayRecord::class, Job::class], version = 6, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dayRecordDao(): DayRecordDao
     abstract fun jobDao(): JobDao
@@ -33,6 +33,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Additive: pension basis, student loan plan/postgrad loan, and NMW age band per job.
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE jobs ADD COLUMN pensionBasis TEXT NOT NULL DEFAULT 'GROSS'")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN studentLoanPlan TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN hasPostgradLoan INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN ageBand TEXT NOT NULL DEFAULT 'AGE_21_PLUS'")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -40,7 +50,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "worktracker.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     // Destructive only as a last resort for gaps without a written migration;
                     // JSON backup/restore is the user-facing safety net.
                     .fallbackToDestructiveMigration()

@@ -19,6 +19,29 @@ enum class PayFrequency(val periodsPerYear: Int) {
     MONTHLY(12)
 }
 
+/** UK student loan repayment plan. Rates/thresholds live on [TaxYearConfig]. */
+enum class StudentLoanPlan { NONE, PLAN_1, PLAN_2, PLAN_4, PLAN_5 }
+
+/** Age band for the National Minimum / Living Wage check. Rates live on [TaxYearConfig]. */
+enum class AgeBand {
+    UNDER_18, AGE_18_TO_20, AGE_21_PLUS;
+
+    fun minimumWage(config: TaxYearConfig): Double = when (this) {
+        UNDER_18 -> config.nmwUnder18
+        AGE_18_TO_20 -> config.nmw18To20
+        AGE_21_PLUS -> config.nmw21Plus
+    }
+}
+
+/** What a pension contribution percentage is calculated on. */
+enum class PensionBasis {
+    /** % of full gross pay (simplest, and what most small payroll setups use). */
+    GROSS,
+    /** % of "qualifying earnings" — gross between the lower and upper qualifying-earnings
+     *  band, per auto-enrolment rules (Pensions Act 2008). */
+    QUALIFYING_EARNINGS
+}
+
 /**
  * Tax-year rate tables. Defaults are HMRC figures for 2026/27 (England & Northern Ireland),
  * verified from gov.uk. All values are editable in Settings so the app never goes stale:
@@ -51,7 +74,27 @@ data class TaxYearConfig(
     // Statutory Sick Pay (2026/27): lower of the flat weekly rate or 80% of average
     // weekly earnings. No waiting days and no Lower Earnings Limit from 6 Apr 2026.
     val sspWeeklyRate: Double = 123.25,
-    val sspPercentOfAwe: Double = 0.80
+    val sspPercentOfAwe: Double = 0.80,
+
+    // Student loan repayment thresholds (annual, gov.uk 2026/27 figures) — 9% above threshold
+    // for undergraduate plans, 6% above threshold for the Postgraduate Loan.
+    val studentLoanPlan1Threshold: Double = 26_065.0,
+    val studentLoanPlan2Threshold: Double = 28_470.0,
+    val studentLoanPlan4Threshold: Double = 32_745.0,
+    val studentLoanPlan5Threshold: Double = 25_000.0,
+    val studentLoanRate: Double = 0.09,
+    val postgradLoanThreshold: Double = 21_000.0,
+    val postgradLoanRate: Double = 0.06,
+
+    // Auto-enrolment qualifying earnings band (annual) — used when a job's pension is
+    // calculated on qualifying earnings rather than full gross pay.
+    val qualifyingEarningsLower: Double = 6_240.0,
+    val qualifyingEarningsUpper: Double = 50_270.0,
+
+    // National Minimum / Living Wage, by age band (gov.uk figures).
+    val nmwUnder18: Double = 7.55,
+    val nmw18To20: Double = 10.00,
+    val nmw21Plus: Double = 12.21 // National Living Wage
 ) {
     /** e.g. "2026/27". */
     val taxYearLabel: String get() = "$taxYearStart/${((taxYearStart + 1) % 100).toString().padStart(2, '0')}"
@@ -99,7 +142,8 @@ data class PaySettings(
     val payFrequency: PayFrequency = PayFrequency.WEEKLY,
     val taxCode: String = "1257L",
     val pensionScheme: PensionScheme = PensionScheme.NET_PAY_ARRANGEMENT,
-    val pensionPercent: Double = 5.0,        // % of gross pay
+    val pensionPercent: Double = 5.0,        // % of gross pay (or qualifying earnings — see pensionBasis)
+    val pensionBasis: PensionBasis = PensionBasis.GROSS,
     /** Multiplier for hours worked beyond the day's scheduled hours. 1.0 = no overtime uplift. */
     val overtimeMultiplier: Double = 1.0,
     /** Employment start date as an epoch-day. 0 = not set (no restriction). Days before it are
@@ -108,7 +152,10 @@ data class PaySettings(
     // Annual leave entitlement. Statutory minimum is 5.6 weeks (28 days for a 5-day week).
     val leaveEntitlementDays: Double = 28.0,
     val leaveYearStartMonth: Int = 1,        // 1 = January
-    val leaveYearStartDay: Int = 1
+    val leaveYearStartDay: Int = 1,
+    val studentLoanPlan: StudentLoanPlan = StudentLoanPlan.NONE,
+    val hasPostgradLoan: Boolean = false,
+    val ageBand: AgeBand = AgeBand.AGE_21_PLUS
 )
 
 /**

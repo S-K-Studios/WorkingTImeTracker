@@ -15,7 +15,10 @@ class BackupManagerTest {
                 Job(id = 1, name = "Cafe", position = 0, hourlyRate = 12.5, taxCode = "1257L",
                     scheduleCsv = "8.0,8.0,8.0,0.0,0.0,0.0,0.0"),
                 Job(id = 2, name = "Bar", position = 1, hourlyRate = 11.44, taxCode = "BR",
-                    pensionPercent = 0.0, workStartEpochDay = 20000L, scheduleCsv = "0.0,0.0,0.0,6.0,6.0,8.0,0.0")
+                    pensionPercent = 0.0, workStartEpochDay = 20000L, scheduleCsv = "0.0,0.0,0.0,6.0,6.0,8.0,0.0",
+                    rotationWeeks = 2, scheduleCsv2 = "4.0,4.0,4.0,4.0,4.0,0.0,0.0", rotationAnchorEpochDay = 19999L,
+                    pensionBasis = "QUALIFYING_EARNINGS", studentLoanPlan = "PLAN_2", hasPostgradLoan = true,
+                    ageBand = "UNDER_18")
             ),
             records = listOf(
                 DayRecord(1, 20000, RecordType.WORKED.name, 8.0, confirmed = true, note = "opening, busy"),

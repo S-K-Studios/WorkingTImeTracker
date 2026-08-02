@@ -147,6 +147,7 @@ fun SummarySection(header: String, footer: String?, s: PeriodSummary) {
         add { ValueRow("Income Tax", "− ${Format.money(s.incomeTax)}", valueColor = ios.red) }
         add { ValueRow("National Insurance", "− ${Format.money(s.nationalInsurance)}", valueColor = ios.red) }
         if (s.pension > 0.0) add { ValueRow("Pension", "− ${Format.money(s.pension)}", valueColor = ios.red) }
+        if (s.studentLoan > 0.0) add { ValueRow("Student loan", "− ${Format.money(s.studentLoan)}", valueColor = ios.red) }
         add { ValueRow("Take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
     }
     InsetGroup(header = header, footer = footer, rows = rows)

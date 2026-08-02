@@ -16,10 +16,11 @@ data class PayBreakdown(
     val gross: Double,
     val pension: Double,
     val incomeTax: Double,
-    val nationalInsurance: Double
+    val nationalInsurance: Double,
+    val studentLoan: Double = 0.0
 ) {
-    val takeHome: Double get() = gross - incomeTax - nationalInsurance - pension
-    val totalDeductions: Double get() = incomeTax + nationalInsurance + pension
+    val takeHome: Double get() = gross - incomeTax - nationalInsurance - pension - studentLoan
+    val totalDeductions: Double get() = incomeTax + nationalInsurance + pension + studentLoan
 }
 
 object PayCalculator {
@@ -33,12 +34,20 @@ object PayCalculator {
         settings: PaySettings,
         config: TaxYearConfig
     ): PayBreakdown {
-        if (gross <= 0.0) return PayBreakdown(0.0, 0.0, 0.0, 0.0)
+        if (gross <= 0.0) return PayBreakdown(0.0, 0.0, 0.0, 0.0, 0.0)
 
         val periods = settings.payFrequency.periodsPerYear
+        val pensionBase = when (settings.pensionBasis) {
+            PensionBasis.GROSS -> gross
+            PensionBasis.QUALIFYING_EARNINGS -> {
+                val lower = config.qualifyingEarningsLower / periods
+                val upper = config.qualifyingEarningsUpper / periods
+                (min(gross, upper) - lower).coerceAtLeast(0.0)
+            }
+        }
         val pension = when (settings.pensionScheme) {
             PensionScheme.NONE -> 0.0
-            else -> gross * (settings.pensionPercent / 100.0)
+            else -> pensionBase * (settings.pensionPercent / 100.0)
         }
 
         val taxablePay = when (settings.pensionScheme) {
@@ -52,12 +61,14 @@ object PayCalculator {
 
         val incomeTax = incomeTaxForPeriod(taxablePay, periods, settings.taxCode, config)
         val ni = niForPeriod(niablePay, periods, config)
+        val studentLoan = studentLoanForPeriod(niablePay, periods, settings, config)
 
         return PayBreakdown(
             gross = round2(gross),
             pension = round2(pension),
             incomeTax = round2(incomeTax),
-            nationalInsurance = round2(ni)
+            nationalInsurance = round2(ni),
+            studentLoan = round2(studentLoan)
         )
     }
 
@@ -152,6 +163,33 @@ object PayCalculator {
             ni += (niablePay - uel) * config.niAdditionalRate
         }
         return ni
+    }
+
+    // --- Student loan repayments (non-cumulative: annualise this period, same as Income Tax) ---
+
+    private fun studentLoanForPeriod(
+        niablePay: Double,
+        periods: Int,
+        settings: PaySettings,
+        config: TaxYearConfig
+    ): Double {
+        if (niablePay <= 0.0) return 0.0
+        val annual = niablePay * periods
+        var total = 0.0
+        val planThreshold = when (settings.studentLoanPlan) {
+            StudentLoanPlan.PLAN_1 -> config.studentLoanPlan1Threshold
+            StudentLoanPlan.PLAN_2 -> config.studentLoanPlan2Threshold
+            StudentLoanPlan.PLAN_4 -> config.studentLoanPlan4Threshold
+            StudentLoanPlan.PLAN_5 -> config.studentLoanPlan5Threshold
+            StudentLoanPlan.NONE -> null
+        }
+        if (planThreshold != null && annual > planThreshold) {
+            total += (annual - planThreshold) * config.studentLoanRate
+        }
+        if (settings.hasPostgradLoan && annual > config.postgradLoanThreshold) {
+            total += (annual - config.postgradLoanThreshold) * config.postgradLoanRate
+        }
+        return total / periods
     }
 
     private fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0

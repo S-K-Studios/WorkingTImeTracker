@@ -38,6 +38,8 @@ object BackupManager {
                     put("rotationWeeks", j.rotationWeeks)
                     put("scheduleCsv2", j.scheduleCsv2); put("scheduleCsv3", j.scheduleCsv3); put("scheduleCsv4", j.scheduleCsv4)
                     put("rotationAnchorEpochDay", j.rotationAnchorEpochDay)
+                    put("pensionBasis", j.pensionBasis); put("studentLoanPlan", j.studentLoanPlan)
+                    put("hasPostgradLoan", j.hasPostgradLoan); put("ageBand", j.ageBand)
                 })
             }
         })
@@ -90,7 +92,11 @@ object BackupManager {
                     scheduleCsv2 = o.optString("scheduleCsv2", d.scheduleCsv2),
                     scheduleCsv3 = o.optString("scheduleCsv3", d.scheduleCsv3),
                     scheduleCsv4 = o.optString("scheduleCsv4", d.scheduleCsv4),
-                    rotationAnchorEpochDay = o.optLong("rotationAnchorEpochDay", d.rotationAnchorEpochDay)
+                    rotationAnchorEpochDay = o.optLong("rotationAnchorEpochDay", d.rotationAnchorEpochDay),
+                    pensionBasis = o.optString("pensionBasis", d.pensionBasis),
+                    studentLoanPlan = o.optString("studentLoanPlan", d.studentLoanPlan),
+                    hasPostgradLoan = o.optBoolean("hasPostgradLoan", d.hasPostgradLoan),
+                    ageBand = o.optString("ageBand", d.ageBand)
                 ))
             }
         }

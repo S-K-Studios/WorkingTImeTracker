@@ -102,4 +102,58 @@ class PayCalculatorTest {
         // K475 -> negative allowance £4,750 added to income; £24,750 taxable at 20% = £4,950.
         assertEquals(4950.0, PayCalculator.annualIncomeTax(20_000.0, "K475", config), 0.01)
     }
+
+    // --- Student loan repayments ---
+
+    @Test
+    fun studentLoanPlan2_repaysAboveThreshold() {
+        // £700/wk -> annual £36,400. Plan 2 threshold £28,470 -> (36,400-28,470)*9% = £713.70/yr -> £13.73/wk
+        val s = base.copy(studentLoanPlan = StudentLoanPlan.PLAN_2)
+        val b = PayCalculator.forPeriod(700.0, s, config)
+        assertEquals(13.73, b.studentLoan, 0.02)
+    }
+
+    @Test
+    fun studentLoanBelowThreshold_noRepayment() {
+        // £400/wk -> annual £20,800, below every plan's threshold.
+        val s = base.copy(studentLoanPlan = StudentLoanPlan.PLAN_1)
+        val b = PayCalculator.forPeriod(400.0, s, config)
+        assertEquals(0.0, b.studentLoan, 0.001)
+    }
+
+    @Test
+    fun planAndPostgradLoan_bothApplyTogether() {
+        // £700/wk -> annual £36,400.
+        // Plan 1 (£26,065): (36,400-26,065)*9% = 930.15/yr -> 17.89/wk
+        // Postgrad (£21,000): (36,400-21,000)*6% = 924.00/yr -> 17.77/wk
+        val s = base.copy(studentLoanPlan = StudentLoanPlan.PLAN_1, hasPostgradLoan = true)
+        val b = PayCalculator.forPeriod(700.0, s, config)
+        assertEquals(35.66, b.studentLoan, 0.05)
+        assertEquals(700.0 - b.incomeTax - b.nationalInsurance - b.studentLoan, b.takeHome, 0.01)
+    }
+
+    // --- Pension on qualifying earnings ---
+
+    @Test
+    fun qualifyingEarningsPension_bandedNotFullGross() {
+        // £700/wk -> annual £36,400, within the QE band (£6,240–£50,270).
+        // QE lower £120.00/wk, so pension base = 700 - 120 = 580; 5% = £29.00
+        val s = base.copy(
+            pensionScheme = PensionScheme.NET_PAY_ARRANGEMENT, pensionPercent = 5.0,
+            pensionBasis = PensionBasis.QUALIFYING_EARNINGS
+        )
+        val b = PayCalculator.forPeriod(700.0, s, config)
+        assertEquals(29.00, b.pension, 0.05)
+    }
+
+    @Test
+    fun qualifyingEarningsPension_belowLowerBand_noPension() {
+        // £100/wk is below the £120.00/wk QE lower band -> no pensionable pay.
+        val s = base.copy(
+            pensionScheme = PensionScheme.NET_PAY_ARRANGEMENT, pensionPercent = 5.0,
+            pensionBasis = PensionBasis.QUALIFYING_EARNINGS
+        )
+        val b = PayCalculator.forPeriod(100.0, s, config)
+        assertEquals(0.0, b.pension, 0.001)
+    }
 }

@@ -32,8 +32,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.data.Job
+import com.worktracker.pay.AgeBand
 import com.worktracker.pay.PaySettings
+import com.worktracker.pay.PensionBasis
 import com.worktracker.pay.PensionScheme
+import com.worktracker.pay.StudentLoanPlan
 import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
@@ -56,7 +59,7 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         SectionHeader("$currentName · settings")
         StartDateSection(settings, vm::updateCurrentJobSettings)
         ScheduleSection(currentJobObj, vm::updateCurrentJobRota)
-        PaySection(settings, vm::updateCurrentJobSettings)
+        PaySection(settings, vm::updateCurrentJobSettings, configSet.forToday())
         LeaveSettingsSection(settings, vm::updateCurrentJobSettings)
         RemindersSection(vm)
         RateTablesSection(configSet, vm::updateTaxConfig, vm::resetTaxConfig)
@@ -232,7 +235,8 @@ private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) 
 }
 
 @Composable
-private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
+private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, config: TaxYearConfig) {
+    val ios = LocalIos.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Pay", expanded) { expanded = !expanded }
     if (!expanded) return
@@ -241,13 +245,21 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
     var ot by remember { mutableStateOf(Format.plain(settings.overtimeMultiplier)) }
     var pct by remember { mutableStateOf(Format.plain(settings.pensionPercent)) }
     var scheme by remember { mutableStateOf(settings.pensionScheme) }
+    var pensionBasis by remember { mutableStateOf(settings.pensionBasis) }
+    var slPlan by remember { mutableStateOf(settings.studentLoanPlan) }
+    var postgrad by remember { mutableStateOf(settings.hasPostgradLoan) }
+    var ageBand by remember { mutableStateOf(settings.ageBand) }
 
     fun save() = onSave(settings.copy(
         hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
         taxCode = code.ifBlank { "1257L" },
         overtimeMultiplier = ot.toDoubleOrNull() ?: 1.0,
         pensionScheme = scheme,
-        pensionPercent = pct.toDoubleOrNull() ?: 0.0
+        pensionPercent = pct.toDoubleOrNull() ?: 0.0,
+        pensionBasis = pensionBasis,
+        studentLoanPlan = slPlan,
+        hasPostgradLoan = postgrad,
+        ageBand = ageBand
     ))
 
     InsetGroup(
@@ -257,6 +269,23 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
             { InlineFieldRow("Overtime ×", ot, KeyboardType.Decimal) { ot = num(it); save() } }
         )
     )
+    val minWage = ageBand.minimumWage(config)
+    val rateValue = rate.toDoubleOrNull() ?: settings.hourlyRate
+    Spacer(Modifier.height(6.dp))
+    ContentPadding {
+        SegmentedControl(listOf("Under 18", "18–20", "21+"), ageBand.ordinal) {
+            ageBand = AgeBand.entries[it]; save()
+        }
+    }
+    if (rateValue > 0.0 && rateValue < minWage) {
+        Text(
+            "⚠ ${Format.money(rateValue)}/h is below the National Minimum Wage for this age band (${Format.money(minWage)}/h).",
+            style = MaterialTheme.typography.bodySmall, color = ios.red,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+        )
+    } else {
+        SectionFooter("National Minimum/Living Wage for this age band: ${Format.money(minWage)}/h.")
+    }
     InsetGroup(
         header = "Pension scheme",
         rows = PensionScheme.entries.map { s ->
@@ -267,7 +296,38 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
         InsetGroup(rows = listOf {
             InlineFieldRow("Contribution (%)", pct, KeyboardType.Decimal) { pct = num(it); save() }
         })
+        InsetGroup(
+            footer = "Qualifying earnings is the standard auto-enrolment basis: % applies only to gross " +
+                "between the lower and upper qualifying-earnings band, not full pay.",
+            rows = listOf(
+                {
+                    SelectionRow("% of gross pay", pensionBasis == PensionBasis.GROSS) {
+                        pensionBasis = PensionBasis.GROSS; save()
+                    }
+                },
+                {
+                    SelectionRow("% of qualifying earnings", pensionBasis == PensionBasis.QUALIFYING_EARNINGS) {
+                        pensionBasis = PensionBasis.QUALIFYING_EARNINGS; save()
+                    }
+                }
+            )
+        )
     }
+    InsetGroup(
+        header = "Student loan",
+        footer = "Repayments are estimated the same way as Income Tax — 9% above the plan threshold, " +
+            "6% above the Postgraduate Loan threshold. Both can apply at once.",
+        rows = listOf(
+            { SelectionRow("No student loan", slPlan == StudentLoanPlan.NONE) { slPlan = StudentLoanPlan.NONE; save() } },
+            { SelectionRow("Plan 1", slPlan == StudentLoanPlan.PLAN_1) { slPlan = StudentLoanPlan.PLAN_1; save() } },
+            { SelectionRow("Plan 2", slPlan == StudentLoanPlan.PLAN_2) { slPlan = StudentLoanPlan.PLAN_2; save() } },
+            { SelectionRow("Plan 4 (Scotland)", slPlan == StudentLoanPlan.PLAN_4) { slPlan = StudentLoanPlan.PLAN_4; save() } },
+            { SelectionRow("Plan 5", slPlan == StudentLoanPlan.PLAN_5) { slPlan = StudentLoanPlan.PLAN_5; save() } }
+        )
+    )
+    InsetGroup(rows = listOf {
+        SwitchRow("Postgraduate Loan", postgrad) { postgrad = it; save() }
+    })
 }
 
 @Composable
@@ -372,6 +432,18 @@ private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -
     val niadd = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.niAdditionalRate * 100)) }
     val ssp = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspWeeklyRate)) }
     val sspPct = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.sspPercentOfAwe * 100)) }
+    val sl1 = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.studentLoanPlan1Threshold)) }
+    val sl2 = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.studentLoanPlan2Threshold)) }
+    val sl4 = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.studentLoanPlan4Threshold)) }
+    val sl5 = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.studentLoanPlan5Threshold)) }
+    val slRate = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.studentLoanRate * 100)) }
+    val pg = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.postgradLoanThreshold)) }
+    val pgRate = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.postgradLoanRate * 100)) }
+    val qeLower = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.qualifyingEarningsLower)) }
+    val qeUpper = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.qualifyingEarningsUpper)) }
+    val nmwU18 = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.nmwUnder18)) }
+    val nmw1820 = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.nmw18To20)) }
+    val nmw21 = remember(config.taxYearStart) { mutableStateOf(Format.plain(config.nmw21Plus)) }
 
     fun d(s: String, fallback: Double) = s.toDoubleOrNull() ?: fallback
     fun save() = onSave(config.copy(
@@ -386,7 +458,19 @@ private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -
         niMainRate = d(nimain.value, config.niMainRate * 100) / 100,
         niAdditionalRate = d(niadd.value, config.niAdditionalRate * 100) / 100,
         sspWeeklyRate = d(ssp.value, config.sspWeeklyRate),
-        sspPercentOfAwe = d(sspPct.value, config.sspPercentOfAwe * 100) / 100
+        sspPercentOfAwe = d(sspPct.value, config.sspPercentOfAwe * 100) / 100,
+        studentLoanPlan1Threshold = d(sl1.value, config.studentLoanPlan1Threshold),
+        studentLoanPlan2Threshold = d(sl2.value, config.studentLoanPlan2Threshold),
+        studentLoanPlan4Threshold = d(sl4.value, config.studentLoanPlan4Threshold),
+        studentLoanPlan5Threshold = d(sl5.value, config.studentLoanPlan5Threshold),
+        studentLoanRate = d(slRate.value, config.studentLoanRate * 100) / 100,
+        postgradLoanThreshold = d(pg.value, config.postgradLoanThreshold),
+        postgradLoanRate = d(pgRate.value, config.postgradLoanRate * 100) / 100,
+        qualifyingEarningsLower = d(qeLower.value, config.qualifyingEarningsLower),
+        qualifyingEarningsUpper = d(qeUpper.value, config.qualifyingEarningsUpper),
+        nmwUnder18 = d(nmwU18.value, config.nmwUnder18),
+        nmw18To20 = d(nmw1820.value, config.nmw18To20),
+        nmw21Plus = d(nmw21.value, config.nmw21Plus)
     ))
 
     fun row(label: String, state: androidx.compose.runtime.MutableState<String>): @Composable () -> Unit = {
@@ -404,6 +488,20 @@ private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -
         row("NI main rate (%)", nimain), row("NI additional rate (%)", niadd),
         row("SSP weekly rate (£)", ssp), row("SSP cap (% of AWE)", sspPct)
     ))
+    InsetGroup(header = "Student loan", rows = listOf(
+        row("Plan 1 threshold (£/yr)", sl1), row("Plan 2 threshold (£/yr)", sl2),
+        row("Plan 4 threshold (£/yr)", sl4), row("Plan 5 threshold (£/yr)", sl5),
+        row("Repayment rate (%)", slRate),
+        row("Postgrad threshold (£/yr)", pg), row("Postgrad rate (%)", pgRate)
+    ))
+    InsetGroup(
+        header = "Pension qualifying earnings",
+        footer = "Used only when a job's pension is set to \"% of qualifying earnings\".",
+        rows = listOf(row("Lower band (£/yr)", qeLower), row("Upper band (£/yr)", qeUpper))
+    )
+    InsetGroup(header = "National Minimum / Living Wage", rows = listOf(
+        row("Under 18 (£/h)", nmwU18), row("18–20 (£/h)", nmw1820), row("21+ / NLW (£/h)", nmw21)
+    ))
     Spacer(Modifier.height(10.dp))
     ContentPadding {
         PlainButton("Reset all years to defaults", onClick = {
@@ -414,6 +512,12 @@ private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -
             nipt.value = Format.plain(def.niPrimaryThreshold); niuel.value = Format.plain(def.niUpperEarningsLimit)
             nimain.value = Format.plain(def.niMainRate * 100); niadd.value = Format.plain(def.niAdditionalRate * 100)
             ssp.value = Format.plain(def.sspWeeklyRate); sspPct.value = Format.plain(def.sspPercentOfAwe * 100)
+            sl1.value = Format.plain(def.studentLoanPlan1Threshold); sl2.value = Format.plain(def.studentLoanPlan2Threshold)
+            sl4.value = Format.plain(def.studentLoanPlan4Threshold); sl5.value = Format.plain(def.studentLoanPlan5Threshold)
+            slRate.value = Format.plain(def.studentLoanRate * 100)
+            pg.value = Format.plain(def.postgradLoanThreshold); pgRate.value = Format.plain(def.postgradLoanRate * 100)
+            qeLower.value = Format.plain(def.qualifyingEarningsLower); qeUpper.value = Format.plain(def.qualifyingEarningsUpper)
+            nmwU18.value = Format.plain(def.nmwUnder18); nmw1820.value = Format.plain(def.nmw18To20); nmw21.value = Format.plain(def.nmw21Plus)
             onReset()
         })
     }
