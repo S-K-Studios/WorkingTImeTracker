@@ -48,7 +48,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val taxConfigSet: StateFlow<TaxConfigSet> = repo.settings.taxConfigSet
     val reminders: StateFlow<ReminderSettings> = repo.settings.reminders
 
+    val onboarded: StateFlow<Boolean> = repo.settings.onboarded
+
     init { viewModelScope.launch { repo.ensureSeeded() } }
+
+    fun completeOnboarding(hourlyRate: Double?, workStartEpochDay: Long) = viewModelScope.launch {
+        repo.ensureSeeded()
+        repo.currentJob()?.let { job ->
+            repo.updateJob(job.copy(
+                hourlyRate = hourlyRate ?: job.hourlyRate,
+                workStartEpochDay = workStartEpochDay
+            ))
+        }
+        repo.settings.setOnboarded()
+    }
 
     // --- Jobs ---
     fun setCurrentJob(id: Long) = repo.setCurrentJob(id)

@@ -38,6 +38,10 @@ class SettingsStore(context: Context) {
     private val _currentJobId = MutableStateFlow(prefs.getLong(K_CURRENT_JOB, 0L))
     val currentJobId: StateFlow<Long> = _currentJobId.asStateFlow()
 
+    private val _onboarded = MutableStateFlow(prefs.getBoolean(K_ONBOARDED, false))
+    val onboarded: StateFlow<Boolean> = _onboarded.asStateFlow()
+    fun setOnboarded() { prefs.edit().putBoolean(K_ONBOARDED, true).apply(); _onboarded.value = true }
+
     fun setCurrentJobId(id: Long) {
         prefs.edit().putLong(K_CURRENT_JOB, id).apply()
         _currentJobId.value = id
@@ -152,6 +156,7 @@ class SettingsStore(context: Context) {
         const val K_REM_HOUR = "rem_hour"
         const val K_REM_WEEKDAY = "rem_weekday"
         const val K_CURRENT_JOB = "current_job_id"
+        const val K_ONBOARDED = "onboarded"
         const val K_SCHEDULE = "weekly_schedule"
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import com.worktracker.ui.theme.LocalIos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -70,6 +71,12 @@ private fun AppRoot() {
     val nav = rememberNavController()
     val vm: AppViewModel = viewModel()
     val tabs = listOf(Dest.Home, Dest.History, Dest.Settings)
+
+    val onboarded by vm.onboarded.collectAsStateWithLifecycle()
+    if (!onboarded) {
+        com.worktracker.ui.OnboardingScreen(vm, onDone = {})
+        return
+    }
 
     // Ask for notification permission (Android 13+) and make sure reminders are scheduled.
     val context = androidx.compose.ui.platform.LocalContext.current
