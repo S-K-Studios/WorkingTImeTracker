@@ -121,23 +121,21 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         // …then the financial overview below.
         SummarySection(header = "Financial overview", footer = null, s = summary)
 
-        InsetGroup(
-            footer = "Exports every job's records. Both CSV and Excel (.xlsx) open in Excel or Google Sheets.",
-            rows = listOf(
-                {
-                    NavRow("Export all jobs (CSV)", titleColor = ios.blue, showChevron = false, onClick = {
-                        val uri = DataExport.writeCsv(context, DataExport.buildRows(jobs, allRecords))
-                        context.startActivity(Intent.createChooser(DataExport.shareIntent(uri, "text/csv"), "Export CSV"))
-                    })
-                },
-                {
-                    NavRow("Export all jobs (Excel)", titleColor = ios.blue, showChevron = false, onClick = {
-                        val uri = DataExport.writeXlsx(context, DataExport.buildRows(jobs, allRecords))
-                        context.startActivity(Intent.createChooser(
-                            DataExport.shareIntent(uri, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "Export Excel"))
-                    })
-                }
-            )
-        )
+        SectionHeader("Export")
+        ContentPadding {
+            PlainButton("Export all jobs — CSV", onClick = {
+                val uri = DataExport.writeCsv(context, DataExport.buildRows(jobs, allRecords))
+                context.startActivity(Intent.createChooser(DataExport.shareIntent(uri, "text/csv"), "Export CSV"))
+            })
+        }
+        Spacer(Modifier.height(12.dp))
+        ContentPadding {
+            PlainButton("Export all jobs — Excel (.xlsx)", onClick = {
+                val uri = DataExport.writeXlsx(context, DataExport.buildRows(jobs, allRecords))
+                context.startActivity(Intent.createChooser(
+                    DataExport.shareIntent(uri, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "Export Excel"))
+            })
+        }
+        SectionFooter("Exports every job's records. Both CSV and Excel (.xlsx) open in Excel or Google Sheets.")
     }
 }

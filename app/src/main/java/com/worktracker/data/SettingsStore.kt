@@ -152,21 +152,6 @@ class SettingsStore(context: Context) {
         const val K_REM_HOUR = "rem_hour"
         const val K_REM_WEEKDAY = "rem_weekday"
         const val K_CURRENT_JOB = "current_job_id"
-
-        const val K_TY_LABEL = "ty_label"
-        const val K_TY_PA = "ty_pa"
-        const val K_TY_BRL = "ty_brl"
-        const val K_TY_ART = "ty_art"
-        const val K_TY_BR = "ty_br"
-        const val K_TY_HR = "ty_hr"
-        const val K_TY_AR = "ty_ar"
-        const val K_TY_TAPER = "ty_taper"
-        const val K_TY_NIPT = "ty_nipt"
-        const val K_TY_NIUEL = "ty_niuel"
-        const val K_TY_NIMAIN = "ty_nimain"
-        const val K_TY_NIADD = "ty_niadd"
-        const val K_TY_SSP = "ty_ssp"
-        const val K_TY_SSP_PCT = "ty_ssp_pct"
         const val K_SCHEDULE = "weekly_schedule"
     }
 }
