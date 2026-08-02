@@ -39,6 +39,7 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     var type by remember { mutableStateOf(RecordType.WORKED) }
     var hoursText by remember { mutableStateOf("") }
+    var breakText by remember { mutableStateOf("0") }
     var note by remember { mutableStateOf("") }
     var rateText by remember { mutableStateOf("") }
     var hadRecord by remember { mutableStateOf(false) }
@@ -49,6 +50,7 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
             hadRecord = true
             type = existing.recordType
             hoursText = Format.plain(existing.hours)
+            breakText = existing.breakMinutes.toString()
             note = existing.note
             rateText = existing.rateOverride?.let { Format.plain(it) } ?: ""
         } else {
@@ -84,6 +86,10 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
             }
             if (type == RecordType.WORKED) {
                 add {
+                    FieldRow("Unpaid break (minutes)", breakText,
+                        { breakText = it.filter { c -> c.isDigit() } }, KeyboardType.Number)
+                }
+                add {
                     FieldRow("Hourly rate override (optional)", rateText,
                         { rateText = it.filter { c -> c.isDigit() || c == '.' } }, KeyboardType.Decimal)
                 }
@@ -104,7 +110,8 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
                     DayRecord(
                         jobId = currentJobId, epochDay = epochDay, type = type.name, hours = hours, confirmed = true,
                         note = note.trim(),
-                        rateOverride = if (type == RecordType.WORKED) rateText.toDoubleOrNull() else null
+                        rateOverride = if (type == RecordType.WORKED) rateText.toDoubleOrNull() else null,
+                        breakMinutes = if (type == RecordType.WORKED) (breakText.toIntOrNull() ?: 0) else 0
                     )
                 )
                 onDone()

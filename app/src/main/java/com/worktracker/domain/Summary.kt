@@ -20,7 +20,10 @@ data class DayCell(
     val expectedHours: Double,
     val hours: Double,
     val record: DayRecord?
-)
+) {
+    /** Hours that actually pay: worked hours net of the unpaid break. */
+    val paidHours: Double get() = record?.paidHours ?: hours
+}
 
 data class PeriodSummary(
     val expectedHours: Double,
@@ -111,6 +114,37 @@ object SummaryEngine {
         return acc
     }
 
+    /** Totals for the current UK tax year up to and including the week of [todayEpochDay]. */
+    fun taxYearToDate(
+        todayEpochDay: Long,
+        allRecords: List<DayRecord>,
+        schedule: WeeklySchedule,
+        settings: PaySettings,
+        configSet: com.worktracker.pay.TaxConfigSet
+    ): PeriodSummary {
+        val startYear = com.worktracker.pay.TaxConfigSet.ukTaxYearStart(todayEpochDay)
+        val start = java.time.LocalDate.of(startYear, 4, 6).toEpochDay()
+        var weekStart = Dates.weekOf(start).startEpochDay
+        val lastWeekStart = Dates.weekOf(todayEpochDay).startEpochDay
+        var acc = PeriodSummary.EMPTY
+        while (weekStart <= lastWeekStart) {
+            val range = DayRange(weekStart, weekStart + 7)
+            acc = acc + weekSummary(range, allRecords, schedule, settings, configSet.forEpochDay(weekStart))
+            weekStart += 7
+        }
+        return acc
+    }
+
+    /** Combined tax-year-to-date across all jobs. */
+    fun taxYearToDateCombined(
+        todayEpochDay: Long,
+        allRecords: List<DayRecord>,
+        jobs: List<Job>,
+        configSet: com.worktracker.pay.TaxConfigSet
+    ): PeriodSummary = jobs.fold(PeriodSummary.EMPTY) { acc, job ->
+        acc + taxYearToDate(todayEpochDay, allRecords.filter { it.jobId == job.id }, job.schedule(), job.paySettings(), configSet)
+    }
+
     /** Combined summary across all jobs for a week (each job uses its own schedule/settings). */
     fun combinedWeek(range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig): PeriodSummary =
         jobs.fold(PeriodSummary.EMPTY) { acc, job ->
@@ -131,7 +165,8 @@ object SummaryEngine {
         config: TaxYearConfig
     ): PeriodSummary {
         val expected = cells.sumOf { it.expectedHours }
-        val worked = cells.filter { it.status == DayStatus.WORKED_CONFIRMED }.sumOf { it.hours }
+        // Worked hours are net of the unpaid break (paidHours).
+        val worked = cells.filter { it.status == DayStatus.WORKED_CONFIRMED }.sumOf { it.paidHours }
         val leave = cells.filter { it.status == DayStatus.ANNUAL_LEAVE }.sumOf { it.hours }
         val bankHoliday = cells.filter { it.status == DayStatus.BANK_HOLIDAY }.sumOf { it.hours }
         val induction = cells.filter { it.status == DayStatus.INDUCTION }.sumOf { it.hours }
@@ -142,10 +177,10 @@ object SummaryEngine {
         val hoursGross = cells.sumOf { c ->
             val rate = rateFor(c.record, settings)
             when (c.status) {
-                // Worked days: hours beyond the day's scheduled hours are paid at the overtime rate.
+                // Worked days: paid hours beyond the day's scheduled hours are paid at the overtime rate.
                 DayStatus.WORKED_CONFIRMED -> {
-                    val normal = minOf(c.hours, c.expectedHours)
-                    val overtime = (c.hours - c.expectedHours).coerceAtLeast(0.0)
+                    val normal = minOf(c.paidHours, c.expectedHours)
+                    val overtime = (c.paidHours - c.expectedHours).coerceAtLeast(0.0)
                     normal * rate + overtime * rate * mult
                 }
                 // Annual leave, bank holidays and induction pay at the normal rate.

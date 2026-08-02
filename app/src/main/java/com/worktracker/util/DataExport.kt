@@ -19,8 +19,8 @@ import java.util.zip.ZipOutputStream
  */
 object DataExport {
 
-    private val HEADER = listOf("Job", "Date", "Type", "Expected hours", "Hours", "Rate", "Day pay", "Note")
-    private val NUMERIC = setOf(3, 4, 5, 6) // column indices that hold numbers
+    private val HEADER = listOf("Job", "Date", "Type", "Expected hours", "Hours", "Break (min)", "Rate", "Day pay", "Note")
+    private val NUMERIC = setOf(3, 4, 5, 6, 7) // column indices that hold numbers
 
     /** header row + one row per record, across all jobs. */
     fun buildRows(jobs: List<Job>, records: List<DayRecord>): List<List<String>> {
@@ -31,13 +31,14 @@ object DataExport {
             val expected = job.schedule().expectedFor(Dates.mondayIndex(r.epochDay))
             val rate = SummaryEngine.rateFor(r, settings)
             val dayPay = when (r.recordType) {
-                RecordType.WORKED, RecordType.ANNUAL_LEAVE, RecordType.BANK_HOLIDAY, RecordType.INDUCTION -> r.hours * rate
+                RecordType.WORKED -> r.paidHours * rate
+                RecordType.ANNUAL_LEAVE, RecordType.BANK_HOLIDAY, RecordType.INDUCTION -> r.hours * rate
                 RecordType.SICK -> 0.0
             }
             listOf(
                 job.name, Format.iso(r.epochDay), label(r.recordType),
-                "%.2f".format(expected), "%.2f".format(r.hours), "%.2f".format(rate),
-                "%.2f".format(dayPay), r.note
+                "%.2f".format(expected), "%.2f".format(r.hours), r.breakMinutes.toString(),
+                "%.2f".format(rate), "%.2f".format(dayPay), r.note
             )
         }
         return listOf(HEADER) + body

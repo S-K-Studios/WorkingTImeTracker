@@ -21,7 +21,12 @@ data class DayRecord(
     val hours: Double,
     val confirmed: Boolean,
     val note: String = "",
-    val rateOverride: Double? = null
+    val rateOverride: Double? = null,
+    /** Unpaid break in minutes (worked days). Paid hours = hours − break. */
+    val breakMinutes: Int = 0
 ) {
+    /** Paid hours after deducting the unpaid break (never below zero). */
+    val paidHours: Double get() = (hours - breakMinutes / 60.0).coerceAtLeast(0.0)
+
     val recordType: RecordType get() = RecordType.valueOf(type)
 }

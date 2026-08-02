@@ -74,7 +74,10 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 fun statusFor(cell: DayCell): Pair<String, Color> {
     val ios = LocalIos.current
     return when (cell.status) {
-        DayStatus.WORKED_CONFIRMED -> "Worked ${Format.hours(cell.hours)}" to ios.green
+        DayStatus.WORKED_CONFIRMED -> {
+            val brk = cell.record?.breakMinutes ?: 0
+            ("Worked ${Format.hours(cell.paidHours)}" + if (brk > 0) " · ${brk}m break" else "") to ios.green
+        }
         DayStatus.WORKED_PENDING -> "Expected ${Format.hours(cell.expectedHours)}" to ios.orange
         DayStatus.ANNUAL_LEAVE -> "Annual leave · ${Format.hours(cell.hours)}" to ios.blue
         DayStatus.SICK -> "Sick" to ios.red
@@ -119,7 +122,7 @@ fun DayRowContent(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable(onClick = onConfirm).padding(horizontal = 6.dp, vertical = 4.dp))
             cell.status == DayStatus.WORKED_CONFIRMED ->
-                Text(Format.money(cell.hours * rate), style = MaterialTheme.typography.bodyLarge, color = ios.label)
+                Text(Format.money(cell.paidHours * rate), style = MaterialTheme.typography.bodyLarge, color = ios.label)
             else -> {}
         }
         Spacer(Modifier.width(4.dp))
@@ -147,6 +150,21 @@ fun SummarySection(header: String, footer: String?, s: PeriodSummary) {
         add { ValueRow("Take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
     }
     InsetGroup(header = header, footer = footer, rows = rows)
+}
+
+/** Compact tax-year-to-date earnings card. */
+@Composable
+fun TaxYearCard(s: PeriodSummary, taxYearLabel: String) {
+    val ios = LocalIos.current
+    InsetGroup(
+        header = "Tax year to date · $taxYearLabel",
+        rows = listOf(
+            { ValueRow("Worked", Format.hours(s.workedHours), valueColor = ios.green) },
+            { ValueRow("Gross pay", Format.money(s.gross)) },
+            { ValueRow("Deductions", "− ${Format.money(s.totalDeductions)}", valueColor = ios.red) },
+            { ValueRow("Take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
+        )
+    )
 }
 
 @Composable

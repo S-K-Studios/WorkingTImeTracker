@@ -78,6 +78,15 @@ class SummaryEngineTest {
     }
 
     @Test
+    fun unpaidBreak_reducesPaidHoursAndGross() {
+        // 8h worked with a 30-minute unpaid break -> 7.5 paid hours at £10 = £75.
+        val recs = listOf(DayRecord(1L, days[0], RecordType.WORKED.name, 8.0, confirmed = true, breakMinutes = 30))
+        val s = SummaryEngine.weekSummary(week, recs, schedule, settings, config)
+        assertEquals(7.5, s.workedHours, 0.001)
+        assertEquals(PayCalculator.forPeriod(75.0, settings, config).gross, s.gross, 0.01)
+    }
+
+    @Test
     fun workStartDate_excludesEarlierDays() {
         // Start on Wednesday: Mon/Tue are not pre-filled (no expectation, not pending).
         val s = SummaryEngine.weekSummary(week, emptyList(), schedule, settings.copy(workStartEpochDay = days[2]), config)

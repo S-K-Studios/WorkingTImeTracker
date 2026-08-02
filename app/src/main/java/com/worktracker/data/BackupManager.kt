@@ -44,6 +44,7 @@ object BackupManager {
                 put(JSONObject().apply {
                     put("jobId", r.jobId); put("epochDay", r.epochDay); put("type", r.type)
                     put("hours", r.hours); put("confirmed", r.confirmed); put("note", r.note)
+                    put("breakMinutes", r.breakMinutes)
                     if (r.rateOverride != null) put("rateOverride", r.rateOverride)
                 })
             }
@@ -97,7 +98,8 @@ object BackupManager {
                     hours = o.optDouble("hours", 0.0),
                     confirmed = o.optBoolean("confirmed", true),
                     note = o.optString("note", ""),
-                    rateOverride = if (o.has("rateOverride")) o.optDouble("rateOverride") else null
+                    rateOverride = if (o.has("rateOverride")) o.optDouble("rateOverride") else null,
+                    breakMinutes = o.optInt("breakMinutes", 0)
                 ))
             }
         }

@@ -43,6 +43,8 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         if (combined) {
             val summary = remember(allRecords, jobs, config) { SummaryEngine.combinedWeek(week, allRecords, jobs, config) }
             SummarySection(header = "All jobs · $range", footer = "Combined across ${jobs.size} jobs. Estimates only.", s = summary)
+            val ytd = remember(allRecords, jobs, configSet) { SummaryEngine.taxYearToDateCombined(today, allRecords, jobs, configSet) }
+            TaxYearCard(ytd, configSet.forEpochDay(today).taxYearLabel)
             return@IosScreen
         }
 
@@ -58,6 +60,10 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         val pendingDays = cells.filter { it.status == DayStatus.WORKED_PENDING && it.expectedHours > 0.0 }
 
         SummarySection(header = range, footer = "Tax, NI, holiday & sick pay are estimates (${config.taxYearLabel} rates), not a payslip.", s = summary)
+        val ytd = remember(records, schedule, settings, configSet) {
+            SummaryEngine.taxYearToDate(today, records, schedule, settings, configSet)
+        }
+        TaxYearCard(ytd, configSet.forEpochDay(today).taxYearLabel)
         LeaveSection(leave)
 
         if (pendingDays.size > 1) {
