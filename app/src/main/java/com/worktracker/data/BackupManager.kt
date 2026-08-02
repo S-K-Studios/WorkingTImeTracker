@@ -41,6 +41,7 @@ object BackupManager {
                     put("pensionBasis", j.pensionBasis); put("studentLoanPlan", j.studentLoanPlan)
                     put("hasPostgradLoan", j.hasPostgradLoan); put("ageBand", j.ageBand)
                     put("weekendMultiplier", j.weekendMultiplier); put("bankHolidayMultiplier", j.bankHolidayMultiplier)
+                    put("taxBasis", j.taxBasis)
                 })
             }
         })
@@ -99,7 +100,8 @@ object BackupManager {
                     hasPostgradLoan = o.optBoolean("hasPostgradLoan", d.hasPostgradLoan),
                     ageBand = o.optString("ageBand", d.ageBand),
                     weekendMultiplier = o.optDouble("weekendMultiplier", d.weekendMultiplier),
-                    bankHolidayMultiplier = o.optDouble("bankHolidayMultiplier", d.bankHolidayMultiplier)
+                    bankHolidayMultiplier = o.optDouble("bankHolidayMultiplier", d.bankHolidayMultiplier),
+                    taxBasis = o.optString("taxBasis", d.taxBasis)
                 ))
             }
         }

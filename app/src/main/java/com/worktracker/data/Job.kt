@@ -9,6 +9,7 @@ import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionBasis
 import com.worktracker.pay.PensionScheme
 import com.worktracker.pay.StudentLoanPlan
+import com.worktracker.pay.TaxBasis
 import com.worktracker.pay.WeeklySchedule
 
 /**
@@ -44,7 +45,8 @@ data class Job(
     val hasPostgradLoan: Boolean = false,
     val ageBand: String = AgeBand.AGE_21_PLUS.name,
     val weekendMultiplier: Double = 1.0,
-    val bankHolidayMultiplier: Double = 1.0
+    val bankHolidayMultiplier: Double = 1.0,
+    val taxBasis: String = TaxBasis.PERIOD.name
 ) {
     fun paySettings(): PaySettings = PaySettings(
         hourlyRate = hourlyRate,
@@ -56,6 +58,7 @@ data class Job(
         overtimeMultiplier = overtimeMultiplier,
         weekendMultiplier = weekendMultiplier,
         bankHolidayMultiplier = bankHolidayMultiplier,
+        taxBasis = runCatching { TaxBasis.valueOf(taxBasis) }.getOrDefault(TaxBasis.PERIOD),
         workStartEpochDay = workStartEpochDay,
         leaveEntitlementDays = leaveEntitlementDays,
         leaveYearStartMonth = leaveYearStartMonth,
@@ -109,7 +112,8 @@ data class Job(
             hasPostgradLoan = settings.hasPostgradLoan,
             ageBand = settings.ageBand.name,
             weekendMultiplier = settings.weekendMultiplier,
-            bankHolidayMultiplier = settings.bankHolidayMultiplier
+            bankHolidayMultiplier = settings.bankHolidayMultiplier,
+            taxBasis = settings.taxBasis.name
         )
     }
 }

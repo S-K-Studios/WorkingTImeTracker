@@ -156,4 +156,39 @@ class PayCalculatorTest {
         val b = PayCalculator.forPeriod(100.0, s, config)
         assertEquals(0.0, b.pension, 0.001)
     }
+
+    // --- Cumulative PAYE ---
+
+    @Test
+    fun cumulative_steadyEarnings_matchesPeriodBasis() {
+        // £500/wk every week, no pension: cumulative and period bases should agree once the
+        // cumulative allowance/bands have caught up (both are exactly N/52 of the annual figures
+        // at week N, so for perfectly steady pay they always match).
+        var cumulativeBefore = 0.0
+        var lastCumulativeTax = 0.0
+        for (week in 1..4) {
+            val b = PayCalculator.forPeriodCumulative(500.0, cumulativeBefore, week, base, config)
+            lastCumulativeTax = b.incomeTax
+            cumulativeBefore += PayCalculator.taxablePayFor(500.0, 0.0, base)
+        }
+        val periodBasis = PayCalculator.forPeriod(500.0, base, config)
+        assertEquals(periodBasis.incomeTax, lastCumulativeTax, 0.05)
+    }
+
+    @Test
+    fun cumulative_quietWeekAfterBusyWeek_canRefund() {
+        // Week 1: £1,200 (pushes into higher rate at week 1's tiny pro-rated bands).
+        // Week 2: a much quieter £50 — the now-wider cumulative bands mean tax due to date
+        // barely grows, so this week's tax comes out negative (a refund), never a further charge.
+        val week1 = PayCalculator.forPeriodCumulative(1200.0, 0.0, 1, base, config)
+        assertEquals(true, week1.incomeTax > 0.0)
+        val cumulativeAfterWeek1 = PayCalculator.taxablePayFor(1200.0, 0.0, base)
+        val week2 = PayCalculator.forPeriodCumulative(50.0, cumulativeAfterWeek1, 2, base, config)
+        assertEquals(true, week2.incomeTax < 0.0)
+    }
+
+    @Test
+    fun cumulative_beforeTaxYearStarts_noTaxDue() {
+        assertEquals(0.0, PayCalculator.cumulativeAnnualTaxDueToDate(50_000.0, 0, "1257L", config), 0.001)
+    }
 }

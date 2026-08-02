@@ -37,6 +37,7 @@ import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionBasis
 import com.worktracker.pay.PensionScheme
 import com.worktracker.pay.StudentLoanPlan
+import com.worktracker.pay.TaxBasis
 import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
@@ -251,6 +252,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
     var slPlan by remember { mutableStateOf(settings.studentLoanPlan) }
     var postgrad by remember { mutableStateOf(settings.hasPostgradLoan) }
     var ageBand by remember { mutableStateOf(settings.ageBand) }
+    var taxBasis by remember { mutableStateOf(settings.taxBasis) }
 
     fun save() = onSave(settings.copy(
         hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
@@ -263,7 +265,8 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
         pensionBasis = pensionBasis,
         studentLoanPlan = slPlan,
         hasPostgradLoan = postgrad,
-        ageBand = ageBand
+        ageBand = ageBand,
+        taxBasis = taxBasis
     ))
 
     InsetGroup(
@@ -271,6 +274,18 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
             { InlineFieldRow("Hourly rate (£)", rate, KeyboardType.Decimal) { rate = num(it); save() } },
             { InlineFieldRow("Tax code", code, KeyboardType.Text) { code = it.uppercase(); save() } },
             { InlineFieldRow("Overtime ×", ot, KeyboardType.Decimal) { ot = num(it); save() } }
+        )
+    )
+    InsetGroup(
+        header = "Income Tax basis",
+        footer = if (taxBasis == TaxBasis.PERIOD)
+            "Period: each week is taxed on its own, annualised in isolation. Simple and steady."
+        else
+            "Cumulative: tax is based on total pay so far this tax year, like most real payslips " +
+                "— it self-corrects week to week and can show a refund after a quieter week.",
+        rows = listOf(
+            { SelectionRow("Period (default)", taxBasis == TaxBasis.PERIOD) { taxBasis = TaxBasis.PERIOD; save() } },
+            { SelectionRow("Cumulative", taxBasis == TaxBasis.CUMULATIVE) { taxBasis = TaxBasis.CUMULATIVE; save() } }
         )
     )
     InsetGroup(

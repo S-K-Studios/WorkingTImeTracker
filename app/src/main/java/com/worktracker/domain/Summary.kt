@@ -5,6 +5,8 @@ import com.worktracker.data.Job
 import com.worktracker.data.RecordType
 import com.worktracker.pay.PayCalculator
 import com.worktracker.pay.PaySettings
+import com.worktracker.pay.TaxBasis
+import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
 import com.worktracker.util.DayRange
@@ -88,12 +90,14 @@ object SummaryEngine {
         allRecords: List<DayRecord>,
         rota: Rota,
         settings: PaySettings,
-        config: TaxYearConfig
+        config: TaxYearConfig,
+        configSet: TaxConfigSet? = null
     ): PeriodSummary {
         val byDay = allRecords.associateBy { it.epochDay }
         val cells = buildCells(range.days(), byDay, rota, settings.workStartEpochDay)
         val schedule = rota.forWeek(range.startEpochDay)
-        return payForWeek(cells, schedule, settings, config)
+        val cumulative = cumulativeContextFor(range.startEpochDay, allRecords, rota, settings, configSet)
+        return payForWeek(cells, schedule, settings, config, cumulative)
     }
 
     /**
@@ -105,14 +109,16 @@ object SummaryEngine {
         allRecords: List<DayRecord>,
         rota: Rota,
         settings: PaySettings,
-        config: TaxYearConfig
+        config: TaxYearConfig,
+        configSet: TaxConfigSet? = null
     ): PeriodSummary {
         val byDay = allRecords.associateBy { it.epochDay }
         val weeks = range.days().groupBy { Dates.weekOf(it).startEpochDay }
         var acc = PeriodSummary.EMPTY
         for ((weekStart, days) in weeks) {
             val cells = buildCells(days, byDay, rota, settings.workStartEpochDay)
-            acc = acc + payForWeek(cells, rota.forWeek(weekStart), settings, config)
+            val cumulative = cumulativeContextFor(weekStart, allRecords, rota, settings, configSet)
+            acc = acc + payForWeek(cells, rota.forWeek(weekStart), settings, config, cumulative)
         }
         return acc
     }
@@ -123,16 +129,16 @@ object SummaryEngine {
         allRecords: List<DayRecord>,
         rota: Rota,
         settings: PaySettings,
-        configSet: com.worktracker.pay.TaxConfigSet
+        configSet: TaxConfigSet
     ): PeriodSummary {
-        val startYear = com.worktracker.pay.TaxConfigSet.ukTaxYearStart(todayEpochDay)
+        val startYear = TaxConfigSet.ukTaxYearStart(todayEpochDay)
         val start = java.time.LocalDate.of(startYear, 4, 6).toEpochDay()
         var weekStart = Dates.weekOf(start).startEpochDay
         val lastWeekStart = Dates.weekOf(todayEpochDay).startEpochDay
         var acc = PeriodSummary.EMPTY
         while (weekStart <= lastWeekStart) {
             val range = DayRange(weekStart, weekStart + 7)
-            acc = acc + weekSummary(range, allRecords, rota, settings, configSet.forEpochDay(weekStart))
+            acc = acc + weekSummary(range, allRecords, rota, settings, configSet.forEpochDay(weekStart), configSet)
             weekStart += 7
         }
         return acc
@@ -143,39 +149,31 @@ object SummaryEngine {
         todayEpochDay: Long,
         allRecords: List<DayRecord>,
         jobs: List<Job>,
-        configSet: com.worktracker.pay.TaxConfigSet
+        configSet: TaxConfigSet
     ): PeriodSummary = jobs.fold(PeriodSummary.EMPTY) { acc, job ->
         acc + taxYearToDate(todayEpochDay, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), configSet)
     }
 
     /** Combined summary across all jobs for a week (each job uses its own schedule/settings). */
-    fun combinedWeek(range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig): PeriodSummary =
+    fun combinedWeek(
+        range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig,
+        configSet: TaxConfigSet? = null
+    ): PeriodSummary =
         jobs.fold(PeriodSummary.EMPTY) { acc, job ->
-            acc + weekSummary(range, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), config)
+            acc + weekSummary(range, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), config, configSet)
         }
 
     /** Combined summary across all jobs for a month. */
-    fun combinedMonth(range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig): PeriodSummary =
+    fun combinedMonth(
+        range: DayRange, allRecords: List<DayRecord>, jobs: List<Job>, config: TaxYearConfig,
+        configSet: TaxConfigSet? = null
+    ): PeriodSummary =
         jobs.fold(PeriodSummary.EMPTY) { acc, job ->
-            acc + monthSummary(range, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), config)
+            acc + monthSummary(range, allRecords.filter { it.jobId == job.id }, job.rota(), job.paySettings(), config, configSet)
         }
 
-    /** Compute gross (incl. SSP) and PAYE for one pay week's worth of cells. */
-    private fun payForWeek(
-        cells: List<DayCell>,
-        schedule: WeeklySchedule,
-        settings: PaySettings,
-        config: TaxYearConfig
-    ): PeriodSummary {
-        val expected = cells.sumOf { it.expectedHours }
-        // Worked hours are net of the unpaid break (paidHours).
-        val worked = cells.filter { it.status == DayStatus.WORKED_CONFIRMED }.sumOf { it.paidHours }
-        val leave = cells.filter { it.status == DayStatus.ANNUAL_LEAVE }.sumOf { it.hours }
-        val bankHoliday = cells.filter { it.status == DayStatus.BANK_HOLIDAY }.sumOf { it.hours }
-        val induction = cells.filter { it.status == DayStatus.INDUCTION }.sumOf { it.hours }
-        val sickDays = cells.count { it.status == DayStatus.SICK }
-        val pending = cells.filter { it.status == DayStatus.WORKED_PENDING }.sumOf { it.hours }
-
+    /** Gross pay (incl. SSP) for one week's worth of cells, before any deductions. */
+    private fun grossForWeek(cells: List<DayCell>, schedule: WeeklySchedule, settings: PaySettings, config: TaxYearConfig): Double {
         val mult = settings.overtimeMultiplier
         val hoursGross = cells.sumOf { c ->
             val rate = rateFor(c.record, settings)
@@ -194,12 +192,71 @@ object SummaryEngine {
                 else -> 0.0
             }
         }
+        val sickDays = cells.count { it.status == DayStatus.SICK }
+        return hoursGross + sspForWeek(sickDays, schedule, settings, config)
+    }
+
+    /** Context needed for cumulative-basis Income Tax: taxable pay banked so far this tax year, and which week this is. */
+    private data class CumulativeContext(val taxablePayBefore: Double, val weekNumber: Int)
+
+    /**
+     * Sums this job's taxable pay for every week from the tax year start up to (not including)
+     * [weekStartEpochDay], to support the cumulative Income Tax basis. Returns null when the job
+     * isn't on the cumulative basis or no [configSet] was supplied (falls back to period basis).
+     */
+    private fun cumulativeContextFor(
+        weekStartEpochDay: Long,
+        allRecords: List<DayRecord>,
+        rota: Rota,
+        settings: PaySettings,
+        configSet: TaxConfigSet?
+    ): CumulativeContext? {
+        if (settings.taxBasis != TaxBasis.CUMULATIVE || configSet == null) return null
+        val startYear = TaxConfigSet.ukTaxYearStart(weekStartEpochDay)
+        val taxYearStart = java.time.LocalDate.of(startYear, 4, 6).toEpochDay()
+        val byDay = allRecords.associateBy { it.epochDay }
+        var ws = Dates.weekOf(taxYearStart).startEpochDay
+        var weekNumber = 0
+        var taxablePayBefore = 0.0
+        while (ws < weekStartEpochDay) {
+            weekNumber++
+            val weekConfig = configSet.forEpochDay(ws)
+            val weekSchedule = rota.forWeek(ws)
+            val cells = buildCells(DayRange(ws, ws + 7).days(), byDay, rota, settings.workStartEpochDay)
+            val gross = grossForWeek(cells, weekSchedule, settings, weekConfig)
+            val pension = PayCalculator.pensionFor(gross, settings, weekConfig)
+            taxablePayBefore += PayCalculator.taxablePayFor(gross, pension, settings)
+            ws += 7
+        }
+        weekNumber++ // this week
+        return CumulativeContext(taxablePayBefore, weekNumber)
+    }
+
+    /** Compute gross (incl. SSP) and PAYE for one pay week's worth of cells. */
+    private fun payForWeek(
+        cells: List<DayCell>,
+        schedule: WeeklySchedule,
+        settings: PaySettings,
+        config: TaxYearConfig,
+        cumulative: CumulativeContext? = null
+    ): PeriodSummary {
+        val expected = cells.sumOf { it.expectedHours }
+        // Worked hours are net of the unpaid break (paidHours).
+        val worked = cells.filter { it.status == DayStatus.WORKED_CONFIRMED }.sumOf { it.paidHours }
+        val leave = cells.filter { it.status == DayStatus.ANNUAL_LEAVE }.sumOf { it.hours }
+        val bankHoliday = cells.filter { it.status == DayStatus.BANK_HOLIDAY }.sumOf { it.hours }
+        val induction = cells.filter { it.status == DayStatus.INDUCTION }.sumOf { it.hours }
+        val sickDays = cells.count { it.status == DayStatus.SICK }
+        val pending = cells.filter { it.status == DayStatus.WORKED_PENDING }.sumOf { it.hours }
 
         val ssp = sspForWeek(sickDays, schedule, settings, config)
         // SSP is part of gross. Per gov.uk auto-enrolment qualifying earnings (Pensions Act 2008),
         // statutory sick pay is included in the pension base, so pension is taken on gross incl. SSP.
-        val gross = hoursGross + ssp
-        val b = PayCalculator.forPeriod(gross, settings, config)
+        val gross = grossForWeek(cells, schedule, settings, config)
+        val b = if (cumulative != null)
+            PayCalculator.forPeriodCumulative(gross, cumulative.taxablePayBefore, cumulative.weekNumber, settings, config)
+        else
+            PayCalculator.forPeriod(gross, settings, config)
 
         return PeriodSummary(
             expectedHours = expected,

@@ -90,17 +90,17 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         }
 
         if (combined) {
-            val summary = remember(allRecords, jobs, config, monthly, offset) {
-                if (monthly) SummaryEngine.combinedMonth(range, allRecords, jobs, config)
-                else SummaryEngine.combinedWeek(range, allRecords, jobs, config)
+            val summary = remember(allRecords, jobs, config, configSet, monthly, offset) {
+                if (monthly) SummaryEngine.combinedMonth(range, allRecords, jobs, config, configSet)
+                else SummaryEngine.combinedWeek(range, allRecords, jobs, config, configSet)
             }
             SummarySection(header = "All jobs", footer = "Combined across ${jobs.size} jobs.", s = summary)
             return@IosScreen
         }
 
-        val summary = remember(records, rota, settings, config, monthly, offset) {
-            if (monthly) SummaryEngine.monthSummary(range, records, rota, settings, config)
-            else SummaryEngine.weekSummary(range, records, rota, settings, config)
+        val summary = remember(records, rota, settings, config, configSet, monthly, offset) {
+            if (monthly) SummaryEngine.monthSummary(range, records, rota, settings, config, configSet)
+            else SummaryEngine.weekSummary(range, records, rota, settings, config, configSet)
         }
         val cells = SummaryEngine.buildCells(range.days(), byDay, rota, settings.workStartEpochDay)
 

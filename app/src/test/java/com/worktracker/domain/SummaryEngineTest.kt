@@ -5,10 +5,14 @@ import com.worktracker.data.RecordType
 import com.worktracker.pay.PayCalculator
 import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionScheme
+import com.worktracker.pay.TaxBasis
+import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
 import com.worktracker.pay.WeeklySchedule
+import com.worktracker.util.DayRange
 import com.worktracker.util.Dates
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SummaryEngineTest {
@@ -130,6 +134,35 @@ class SummaryEngineTest {
         val result = SummaryEngine.weekSummary(week, recs, rota, s, config)
         // 8h * £10 * 1.5 = £120.
         assertEquals(PayCalculator.forPeriod(120.0, s, config).gross, result.gross, 0.01)
+    }
+
+    @Test
+    fun cumulativeBasis_reflectsAnUnusuallyHighEarningPriorWeek() {
+        val configSet = TaxConfigSet(listOf(config))
+        val cumulativeSettings = settings.copy(taxBasis = TaxBasis.CUMULATIVE)
+        // Anchor to the tax year's own first two weeks (not "today") so the result doesn't
+        // depend on how far into the tax year the test happens to run.
+        val taxYearStart = java.time.LocalDate.of(config.taxYearStart, 4, 6).toEpochDay()
+        val week1Start = Dates.weekOf(taxYearStart).startEpochDay
+        val week1Days = DayRange(week1Start, week1Start + 7).days()
+        val week2 = DayRange(week1Start + 7, week1Start + 14)
+
+        // Week 1: an unusually high-earning week (rate override £100/h, 40h).
+        val busyRecords = (0..4).map {
+            DayRecord(1L, week1Days[it], RecordType.WORKED.name, 8.0, confirmed = true, rateOverride = 100.0)
+        }
+        // Week 2: a normal £10/h week.
+        val quietRecords = (0..4).map { i -> DayRecord(1L, week2.days()[i], RecordType.WORKED.name, 8.0, confirmed = true) }
+        val allRecords = busyRecords + quietRecords
+
+        val cumulative = SummaryEngine.weekSummary(week2, allRecords, rota, cumulativeSettings, config, configSet)
+        // Same data, but no configSet supplied -> falls back to evaluating week 2 in isolation.
+        val periodOnly = SummaryEngine.weekSummary(week2, allRecords, rota, cumulativeSettings, config, null)
+
+        // Week 1 already used up most of the year's (tiny, two-week-in) allowance/bands in the
+        // cumulative ledger, so week 2's cumulative tax should come out well below (here,
+        // negative — a refund) what taxing week 2 alone would produce.
+        assertTrue(cumulative.incomeTax < periodOnly.incomeTax)
     }
 
     @Test

@@ -22,6 +22,14 @@ enum class PayFrequency(val periodsPerYear: Int) {
 /** UK student loan repayment plan. Rates/thresholds live on [TaxYearConfig]. */
 enum class StudentLoanPlan { NONE, PLAN_1, PLAN_2, PLAN_4, PLAN_5 }
 
+/**
+ * How Income Tax is calculated period to period.
+ * - [PERIOD]: annualise this period's pay in isolation, tax it, divide back. Simple and steady.
+ * - [CUMULATIVE]: the basis most real payslips use — tax due is based on total taxable pay so
+ *   far this tax year, so it self-corrects (including refunds) when hours vary week to week.
+ */
+enum class TaxBasis { PERIOD, CUMULATIVE }
+
 /** Age band for the National Minimum / Living Wage check. Rates live on [TaxYearConfig]. */
 enum class AgeBand {
     UNDER_18, AGE_18_TO_20, AGE_21_PLUS;
@@ -159,7 +167,8 @@ data class PaySettings(
     val leaveYearStartDay: Int = 1,
     val studentLoanPlan: StudentLoanPlan = StudentLoanPlan.NONE,
     val hasPostgradLoan: Boolean = false,
-    val ageBand: AgeBand = AgeBand.AGE_21_PLUS
+    val ageBand: AgeBand = AgeBand.AGE_21_PLUS,
+    val taxBasis: TaxBasis = TaxBasis.PERIOD
 )
 
 /**
