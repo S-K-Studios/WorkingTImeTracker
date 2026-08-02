@@ -40,6 +40,7 @@ object BackupManager {
                     put("rotationAnchorEpochDay", j.rotationAnchorEpochDay)
                     put("pensionBasis", j.pensionBasis); put("studentLoanPlan", j.studentLoanPlan)
                     put("hasPostgradLoan", j.hasPostgradLoan); put("ageBand", j.ageBand)
+                    put("weekendMultiplier", j.weekendMultiplier); put("bankHolidayMultiplier", j.bankHolidayMultiplier)
                 })
             }
         })
@@ -96,7 +97,9 @@ object BackupManager {
                     pensionBasis = o.optString("pensionBasis", d.pensionBasis),
                     studentLoanPlan = o.optString("studentLoanPlan", d.studentLoanPlan),
                     hasPostgradLoan = o.optBoolean("hasPostgradLoan", d.hasPostgradLoan),
-                    ageBand = o.optString("ageBand", d.ageBand)
+                    ageBand = o.optString("ageBand", d.ageBand),
+                    weekendMultiplier = o.optDouble("weekendMultiplier", d.weekendMultiplier),
+                    bankHolidayMultiplier = o.optDouble("bankHolidayMultiplier", d.bankHolidayMultiplier)
                 ))
             }
         }

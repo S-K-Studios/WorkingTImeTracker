@@ -108,6 +108,31 @@ class SummaryEngineTest {
     }
 
     @Test
+    fun weekendMultiplier_appliesToSaturdaySundayHoursOnly() {
+        // Sat/Sun scheduled 8h each at £10/h, weekend x1.5; weekday untouched.
+        val weekendSchedule = WeeklySchedule(listOf(8.0, 0.0, 0.0, 0.0, 0.0, 8.0, 8.0))
+        val weekendRota = Rota.single(weekendSchedule)
+        val s = settings.copy(weekendMultiplier = 1.5)
+        val recs = listOf(
+            DayRecord(1L, days[0], RecordType.WORKED.name, 8.0, confirmed = true), // Monday
+            DayRecord(1L, days[5], RecordType.WORKED.name, 8.0, confirmed = true), // Saturday
+            DayRecord(1L, days[6], RecordType.WORKED.name, 8.0, confirmed = true)  // Sunday
+        )
+        val result = SummaryEngine.weekSummary(week, recs, weekendRota, s, config)
+        // Mon: 8*10=80. Sat+Sun: 16*10*1.5=240. Total 320.
+        assertEquals(PayCalculator.forPeriod(320.0, s, config).gross, result.gross, 0.01)
+    }
+
+    @Test
+    fun bankHolidayMultiplier_appliesOnTopOfNormalRate() {
+        val s = settings.copy(bankHolidayMultiplier = 1.5)
+        val recs = listOf(DayRecord(1L, days[0], RecordType.BANK_HOLIDAY.name, 8.0, confirmed = true))
+        val result = SummaryEngine.weekSummary(week, recs, rota, s, config)
+        // 8h * £10 * 1.5 = £120.
+        assertEquals(PayCalculator.forPeriod(120.0, s, config).gross, result.gross, 0.01)
+    }
+
+    @Test
     fun twoWeekRota_alternatesExpectedHoursByWeek() {
         val weekA = WeeklySchedule(listOf(8.0, 8.0, 8.0, 8.0, 8.0, 0.0, 0.0)) // 40h
         val weekB = WeeklySchedule(listOf(4.0, 4.0, 4.0, 4.0, 4.0, 0.0, 0.0)) // 20h

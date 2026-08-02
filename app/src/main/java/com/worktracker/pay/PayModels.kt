@@ -146,6 +146,10 @@ data class PaySettings(
     val pensionBasis: PensionBasis = PensionBasis.GROSS,
     /** Multiplier for hours worked beyond the day's scheduled hours. 1.0 = no overtime uplift. */
     val overtimeMultiplier: Double = 1.0,
+    /** Multiplier for scheduled (non-overtime) hours worked on a Saturday or Sunday. */
+    val weekendMultiplier: Double = 1.0,
+    /** Multiplier for bank holiday hours, on top of the normal rate. */
+    val bankHolidayMultiplier: Double = 1.0,
     /** Employment start date as an epoch-day. 0 = not set (no restriction). Days before it are
      *  not pre-filled from the schedule, so past years stay empty. */
     val workStartEpochDay: Long = 0L,

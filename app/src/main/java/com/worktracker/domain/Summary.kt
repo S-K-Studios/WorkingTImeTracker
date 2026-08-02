@@ -180,14 +180,17 @@ object SummaryEngine {
         val hoursGross = cells.sumOf { c ->
             val rate = rateFor(c.record, settings)
             when (c.status) {
-                // Worked days: paid hours beyond the day's scheduled hours are paid at the overtime rate.
+                // Worked days: paid hours beyond the day's scheduled hours are paid at the overtime
+                // rate; scheduled hours on a Saturday/Sunday are paid at the weekend rate instead.
                 DayStatus.WORKED_CONFIRMED -> {
                     val normal = minOf(c.paidHours, c.expectedHours)
                     val overtime = (c.paidHours - c.expectedHours).coerceAtLeast(0.0)
-                    normal * rate + overtime * rate * mult
+                    val weekendMult = if (Dates.mondayIndex(c.epochDay) >= 5) settings.weekendMultiplier else 1.0
+                    normal * rate * weekendMult + overtime * rate * mult
                 }
-                // Annual leave, bank holidays and induction pay at the normal rate.
-                DayStatus.ANNUAL_LEAVE, DayStatus.BANK_HOLIDAY, DayStatus.INDUCTION -> c.hours * rate
+                DayStatus.BANK_HOLIDAY -> c.hours * rate * settings.bankHolidayMultiplier
+                // Annual leave and induction pay at the normal rate.
+                DayStatus.ANNUAL_LEAVE, DayStatus.INDUCTION -> c.hours * rate
                 else -> 0.0
             }
         }

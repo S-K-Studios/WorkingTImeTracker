@@ -42,7 +42,9 @@ data class Job(
     val pensionBasis: String = PensionBasis.GROSS.name,
     val studentLoanPlan: String = StudentLoanPlan.NONE.name,
     val hasPostgradLoan: Boolean = false,
-    val ageBand: String = AgeBand.AGE_21_PLUS.name
+    val ageBand: String = AgeBand.AGE_21_PLUS.name,
+    val weekendMultiplier: Double = 1.0,
+    val bankHolidayMultiplier: Double = 1.0
 ) {
     fun paySettings(): PaySettings = PaySettings(
         hourlyRate = hourlyRate,
@@ -52,6 +54,8 @@ data class Job(
         pensionPercent = pensionPercent,
         pensionBasis = runCatching { PensionBasis.valueOf(pensionBasis) }.getOrDefault(PensionBasis.GROSS),
         overtimeMultiplier = overtimeMultiplier,
+        weekendMultiplier = weekendMultiplier,
+        bankHolidayMultiplier = bankHolidayMultiplier,
         workStartEpochDay = workStartEpochDay,
         leaveEntitlementDays = leaveEntitlementDays,
         leaveYearStartMonth = leaveYearStartMonth,
@@ -103,7 +107,9 @@ data class Job(
             pensionBasis = settings.pensionBasis.name,
             studentLoanPlan = settings.studentLoanPlan.name,
             hasPostgradLoan = settings.hasPostgradLoan,
-            ageBand = settings.ageBand.name
+            ageBand = settings.ageBand.name,
+            weekendMultiplier = settings.weekendMultiplier,
+            bankHolidayMultiplier = settings.bankHolidayMultiplier
         )
     }
 }

@@ -243,6 +243,8 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
     var rate by remember { mutableStateOf(Format.plain(settings.hourlyRate)) }
     var code by remember { mutableStateOf(settings.taxCode) }
     var ot by remember { mutableStateOf(Format.plain(settings.overtimeMultiplier)) }
+    var weekendMult by remember { mutableStateOf(Format.plain(settings.weekendMultiplier)) }
+    var bankHolMult by remember { mutableStateOf(Format.plain(settings.bankHolidayMultiplier)) }
     var pct by remember { mutableStateOf(Format.plain(settings.pensionPercent)) }
     var scheme by remember { mutableStateOf(settings.pensionScheme) }
     var pensionBasis by remember { mutableStateOf(settings.pensionBasis) }
@@ -254,6 +256,8 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
         hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
         taxCode = code.ifBlank { "1257L" },
         overtimeMultiplier = ot.toDoubleOrNull() ?: 1.0,
+        weekendMultiplier = weekendMult.toDoubleOrNull() ?: 1.0,
+        bankHolidayMultiplier = bankHolMult.toDoubleOrNull() ?: 1.0,
         pensionScheme = scheme,
         pensionPercent = pct.toDoubleOrNull() ?: 0.0,
         pensionBasis = pensionBasis,
@@ -267,6 +271,14 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
             { InlineFieldRow("Hourly rate (£)", rate, KeyboardType.Decimal) { rate = num(it); save() } },
             { InlineFieldRow("Tax code", code, KeyboardType.Text) { code = it.uppercase(); save() } },
             { InlineFieldRow("Overtime ×", ot, KeyboardType.Decimal) { ot = num(it); save() } }
+        )
+    )
+    InsetGroup(
+        footer = "Premium multipliers for scheduled Saturday/Sunday hours and bank holiday days. " +
+            "Overtime beyond your scheduled hours always uses the Overtime × rate, not these.",
+        rows = listOf(
+            { InlineFieldRow("Weekend ×", weekendMult, KeyboardType.Decimal) { weekendMult = num(it); save() } },
+            { InlineFieldRow("Bank holiday ×", bankHolMult, KeyboardType.Decimal) { bankHolMult = num(it); save() } }
         )
     )
     val minWage = ageBand.minimumWage(config)
