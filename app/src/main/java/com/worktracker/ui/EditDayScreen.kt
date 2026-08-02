@@ -42,9 +42,12 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
     var note by remember { mutableStateOf("") }
     var rateText by remember { mutableStateOf("") }
     var hadRecord by remember { mutableStateOf(false) }
+    var loadedRecord by remember { mutableStateOf<DayRecord?>(null) }
+    val showUndo = com.worktracker.LocalSnackbar.current
 
     LaunchedEffect(epochDay) {
         val existing = vm.getDay(epochDay)
+        loadedRecord = existing
         if (existing != null) {
             hadRecord = true
             type = existing.recordType
@@ -119,7 +122,14 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
 
         Spacer(Modifier.height(10.dp))
         if (hadRecord) {
-            ContentPadding { PlainButton("Clear this day", onClick = { vm.clearDay(epochDay); onDone() }, destructive = true) }
+            ContentPadding {
+                PlainButton("Clear this day", onClick = {
+                    val toRestore = loadedRecord
+                    vm.clearDay(epochDay)
+                    if (toRestore != null) showUndo("Day cleared") { vm.upsert(toRestore) }
+                    onDone()
+                }, destructive = true)
+            }
             Spacer(Modifier.height(10.dp))
         }
         ContentPadding { PlainButton("Cancel", onClick = onDone) }

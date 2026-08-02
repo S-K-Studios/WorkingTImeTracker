@@ -1,34 +1,56 @@
 package com.worktracker
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTimeFilled
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Column
-import com.worktracker.ui.theme.LocalIos
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -42,10 +64,13 @@ import com.worktracker.ui.DeleteDataScreen
 import com.worktracker.ui.EditDayScreen
 import com.worktracker.ui.HistoryScreen
 import com.worktracker.ui.HomeScreen
+import com.worktracker.ui.PrimaryButton
 import com.worktracker.ui.SettingsScreen
+import com.worktracker.ui.theme.LocalIos
 import com.worktracker.ui.theme.WorkTrackerTheme
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,6 +81,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** Shows an "Undo" snackbar; call from anywhere below [AppRoot] via [LocalSnackbar]. */
+val LocalSnackbar = compositionLocalOf<(message: String, onUndo: () -> Unit) -> Unit> { { _, _ -> } }
 
 private sealed class Dest(
     val route: String, val label: String,
@@ -78,8 +106,24 @@ private fun AppRoot() {
         return
     }
 
+    // App lock: re-locks every time the app is backgrounded, if the user turned it on.
+    val appLockEnabled by vm.appLockEnabled.collectAsStateWithLifecycle()
+    var unlocked by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) unlocked = false
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(observer)
+        onDispose { ProcessLifecycleOwner.get().lifecycle.removeObserver(observer) }
+    }
+    val activity = LocalContext.current as? FragmentActivity
+    if (appLockEnabled && !unlocked && activity != null) {
+        LockScreen(activity, onUnlocked = { unlocked = true })
+        return
+    }
+
     // Ask for notification permission (Android 13+) and make sure reminders are scheduled.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { }
@@ -94,67 +138,136 @@ private fun AppRoot() {
     }
 
     val ios = LocalIos.current
-    Scaffold(
-        containerColor = ios.groupedBackground,
-        bottomBar = {
-            val backStack by nav.currentBackStackEntryAsState()
-            val current = backStack?.destination
-            Column {
-                HorizontalDivider(thickness = 0.5.dp, color = ios.separator)
-                NavigationBar(containerColor = ios.card, tonalElevation = 0.dp) {
-                    tabs.forEach { dest ->
-                        val selected = current?.hierarchy?.any { it.route == dest.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                nav.navigate(dest.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    if (selected) dest.selectedIcon else dest.icon,
-                                    contentDescription = dest.label,
-                                    modifier = Modifier.size(26.dp)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val showUndo: (String, () -> Unit) -> Unit = { message, onUndo ->
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(message, actionLabel = "Undo")
+            if (result == SnackbarResult.ActionPerformed) onUndo()
+        }
+    }
+
+    CompositionLocalProvider(LocalSnackbar provides showUndo) {
+        Scaffold(
+            containerColor = ios.groupedBackground,
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    Snackbar(
+                        containerColor = ios.card, contentColor = ios.label,
+                        actionColor = ios.blue, snackbarData = data
+                    )
+                }
+            },
+            bottomBar = {
+                val backStack by nav.currentBackStackEntryAsState()
+                val current = backStack?.destination
+                Column {
+                    HorizontalDivider(thickness = 0.5.dp, color = ios.separator)
+                    NavigationBar(containerColor = ios.card, tonalElevation = 0.dp) {
+                        tabs.forEach { dest ->
+                            val selected = current?.hierarchy?.any { it.route == dest.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    nav.navigate(dest.route) {
+                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        if (selected) dest.selectedIcon else dest.icon,
+                                        contentDescription = dest.label,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                },
+                                label = { Text(dest.label, style = MaterialTheme.typography.labelMedium) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = ios.blue,
+                                    selectedTextColor = ios.blue,
+                                    unselectedIconColor = ios.secondaryLabel,
+                                    unselectedTextColor = ios.secondaryLabel,
+                                    indicatorColor = Color.Transparent
                                 )
-                            },
-                            label = { Text(dest.label, style = MaterialTheme.typography.labelMedium) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = ios.blue,
-                                selectedTextColor = ios.blue,
-                                unselectedIconColor = ios.secondaryLabel,
-                                unselectedTextColor = ios.secondaryLabel,
-                                indicatorColor = Color.Transparent
                             )
-                        )
+                        }
                     }
                 }
             }
+        ) { padding ->
+            NavHost(
+                navController = nav,
+                startDestination = Dest.Home.route,
+                modifier = Modifier.padding(padding)
+            ) {
+                composable(Dest.Home.route) {
+                    HomeScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
+                }
+                composable(Dest.History.route) {
+                    HistoryScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
+                }
+                composable(Dest.Settings.route) {
+                    SettingsScreen(vm, onDeleteAllData = { nav.navigate("delete-data") })
+                }
+                composable("delete-data") {
+                    DeleteDataScreen(vm, onDone = { nav.popBackStack() })
+                }
+                composable("edit/{day}") { entry ->
+                    val day = entry.arguments?.getString("day")?.toLongOrNull()
+                    if (day != null) EditDayScreen(vm, epochDay = day, onDone = { nav.popBackStack() })
+                }
+            }
         }
-    ) { padding ->
-        NavHost(
-            navController = nav,
-            startDestination = Dest.Home.route,
-            modifier = Modifier.padding(padding)
-        ) {
-            composable(Dest.Home.route) {
-                HomeScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
+    }
+}
+
+@Composable
+private fun LockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
+    val ios = LocalIos.current
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun prompt() {
+        val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val canAuth = BiometricManager.from(activity).canAuthenticate(allowed)
+        if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
+            // No usable screen lock configured on this device — don't lock the user out of
+            // their own data over a setting the device can't actually enforce.
+            onUnlocked()
+            return
+        }
+        error = null
+        val executor = androidx.core.content.ContextCompat.getMainExecutor(activity)
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                onUnlocked()
             }
-            composable(Dest.History.route) {
-                HistoryScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
-            }
-            composable(Dest.Settings.route) {
-                SettingsScreen(vm, onDeleteAllData = { nav.navigate("delete-data") })
-            }
-            composable("delete-data") {
-                DeleteDataScreen(vm, onDone = { nav.popBackStack() })
-            }
-            composable("edit/{day}") { entry ->
-                val day = entry.arguments?.getString("day")?.toLongOrNull()
-                if (day != null) EditDayScreen(vm, epochDay = day, onDone = { nav.popBackStack() })
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                error = errString.toString()
             }
         }
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock WorkTimeTracker")
+            .setAllowedAuthenticators(allowed)
+            .build()
+        BiometricPrompt(activity, executor, callback).authenticate(promptInfo)
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) { prompt() }
+
+    Column(
+        Modifier.fillMaxSize().background(ios.groupedBackground).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(Icons.Filled.Lock, contentDescription = null, tint = ios.secondaryLabel, modifier = Modifier.size(48.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(6.dp))
+        Text("WorkTimeTracker is locked", style = MaterialTheme.typography.titleMedium, color = ios.label)
+        if (error != null) {
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+            Text(error ?: "", style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(12.dp))
+        PrimaryButton("Unlock", onClick = ::prompt, modifier = Modifier.width(200.dp))
     }
 }

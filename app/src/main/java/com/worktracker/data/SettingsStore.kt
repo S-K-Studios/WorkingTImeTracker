@@ -42,6 +42,13 @@ class SettingsStore(context: Context) {
     val onboarded: StateFlow<Boolean> = _onboarded.asStateFlow()
     fun setOnboarded() { prefs.edit().putBoolean(K_ONBOARDED, true).apply(); _onboarded.value = true }
 
+    private val _appLockEnabled = MutableStateFlow(prefs.getBoolean(K_APP_LOCK, false))
+    val appLockEnabled: StateFlow<Boolean> = _appLockEnabled.asStateFlow()
+    fun setAppLockEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(K_APP_LOCK, enabled).apply()
+        _appLockEnabled.value = enabled
+    }
+
     fun setCurrentJobId(id: Long) {
         prefs.edit().putLong(K_CURRENT_JOB, id).apply()
         _currentJobId.value = id
@@ -157,6 +164,7 @@ class SettingsStore(context: Context) {
         const val K_REM_WEEKDAY = "rem_weekday"
         const val K_CURRENT_JOB = "current_job_id"
         const val K_ONBOARDED = "onboarded"
+        const val K_APP_LOCK = "app_lock_enabled"
         const val K_SCHEDULE = "weekly_schedule"
     }
 }

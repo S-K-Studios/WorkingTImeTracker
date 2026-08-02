@@ -54,6 +54,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val reminders: StateFlow<ReminderSettings> = repo.settings.reminders
 
     val onboarded: StateFlow<Boolean> = repo.settings.onboarded
+    val appLockEnabled: StateFlow<Boolean> = repo.settings.appLockEnabled
+    fun setAppLockEnabled(enabled: Boolean) = repo.settings.setAppLockEnabled(enabled)
 
     init { viewModelScope.launch { repo.ensureSeeded() } }
 
@@ -124,6 +126,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun getDay(epochDay: Long): DayRecord? = repo.getByDay(currentJobId.value, epochDay)
     fun upsert(record: DayRecord) = viewModelScope.launch { repo.upsert(record); refreshWidget() }
     fun clearDay(epochDay: Long) = viewModelScope.launch { repo.deleteDay(currentJobId.value, epochDay); refreshWidget() }
+    /** Re-insert previously deleted records — backs the "Undo" action on clear/delete. */
+    fun restoreRecords(records: List<DayRecord>) = viewModelScope.launch {
+        records.forEach { repo.upsert(it) }
+        refreshWidget()
+    }
 
     // --- Global settings ---
     fun updateTaxConfig(c: TaxYearConfig) = repo.settings.updateTaxConfig(c)

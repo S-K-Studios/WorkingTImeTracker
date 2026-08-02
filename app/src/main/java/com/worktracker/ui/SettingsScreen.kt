@@ -63,6 +63,7 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         PaySection(settings, vm::updateCurrentJobSettings, configSet.forToday())
         LeaveSettingsSection(settings, vm::updateCurrentJobSettings)
         RemindersSection(vm)
+        SecuritySection(vm)
         RateTablesSection(configSet, vm::updateTaxConfig, vm::resetTaxConfig)
         BackupSection(vm)
         Spacer(Modifier.height(20.dp))
@@ -78,7 +79,9 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
 @Composable
 private fun JobsSection(vm: AppViewModel) {
     val ios = LocalIos.current
+    val showUndo = com.worktracker.LocalSnackbar.current
     val jobs by vm.jobs.collectAsStateWithLifecycle()
+    val allRecords by vm.allRecords.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
     var addOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
@@ -104,8 +107,16 @@ private fun JobsSection(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { clearOpen = false },
             title = { Text("Clear this job's records?") },
-            text = { Text("This deletes all recorded days for \"${current?.name}\" but keeps the job and its settings. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { clearOpen = false; vm.clearCurrentJobRecords() }) { Text("Clear records") } },
+            text = { Text("This deletes all recorded days for \"${current?.name}\" but keeps the job and its settings.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearOpen = false
+                    val toRestore = allRecords.filter { it.jobId == current?.id }
+                    val jobName = current?.name ?: "job"
+                    vm.clearCurrentJobRecords()
+                    if (toRestore.isNotEmpty()) showUndo("Cleared ${toRestore.size} record(s) for \"$jobName\"") { vm.restoreRecords(toRestore) }
+                }) { Text("Clear records") }
+            },
             dismissButton = { TextButton(onClick = { clearOpen = false }) { Text("Cancel") } }
         )
     }
@@ -410,6 +421,21 @@ private fun RemindersSection(vm: AppViewModel) {
     }
     Spacer(Modifier.height(10.dp))
     ContentPadding { PlainButton("Send a test notification", onClick = { vm.sendTestNotification() }) }
+}
+
+@Composable
+private fun SecuritySection(vm: AppViewModel) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    CollapsibleHeader("Security", expanded) { expanded = !expanded }
+    if (!expanded) return
+    val appLockEnabled by vm.appLockEnabled.collectAsStateWithLifecycle()
+    InsetGroup(
+        footer = "Require your device's Face/fingerprint unlock (or PIN) to open the app. " +
+            "If your device has no screen lock set up, this has no effect.",
+        rows = listOf {
+            SwitchRow("Require unlock to open app", appLockEnabled) { vm.setAppLockEnabled(it) }
+        }
+    )
 }
 
 @Composable
