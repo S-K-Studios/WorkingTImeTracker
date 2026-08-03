@@ -1,14 +1,8 @@
 package com.worktracker.domain
 
+import com.worktracker.pay.UkNation
 import java.time.DayOfWeek
 import java.time.LocalDate
-
-/** UK nation for bank holiday purposes — the three regions gov.uk publishes separate lists for. */
-enum class UkNation(val label: String) {
-    ENGLAND_WALES("England & Wales"),
-    SCOTLAND("Scotland"),
-    NORTHERN_IRELAND("Northern Ireland")
-}
 
 /**
  * UK bank holidays, computed from well-known rules rather than a lookup table so this never

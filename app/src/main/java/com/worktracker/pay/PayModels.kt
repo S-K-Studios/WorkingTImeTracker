@@ -30,6 +30,13 @@ enum class StudentLoanPlan { NONE, PLAN_1, PLAN_2, PLAN_4, PLAN_5 }
  */
 enum class TaxBasis { PERIOD, CUMULATIVE }
 
+/** UK nation for bank holiday purposes — the three regions gov.uk publishes separate lists for. */
+enum class UkNation(val label: String) {
+    ENGLAND_WALES("England & Wales"),
+    SCOTLAND("Scotland"),
+    NORTHERN_IRELAND("Northern Ireland")
+}
+
 /** Age band for the National Minimum / Living Wage check. Rates live on [TaxYearConfig]. */
 enum class AgeBand {
     UNDER_18, AGE_18_TO_20, AGE_21_PLUS;
@@ -158,6 +165,13 @@ data class PaySettings(
     val weekendMultiplier: Double = 1.0,
     /** Multiplier for bank holiday hours, on top of the normal rate. */
     val bankHolidayMultiplier: Double = 1.0,
+    /**
+     * When set, WORKED days that fall on this nation's actual bank holiday calendar
+     * automatically get [bankHolidayMultiplier] instead of the weekend multiplier — for shift
+     * workers who are scheduled to work bank holidays rather than getting them off. Null (the
+     * default) leaves WORKED days unaffected; only explicit BANK_HOLIDAY-type days are affected.
+     */
+    val bankHolidayNation: UkNation? = null,
     /** Employment start date as an epoch-day. 0 = not set (no restriction). Days before it are
      *  not pre-filled from the schedule, so past years stay empty. */
     val workStartEpochDay: Long = 0L,

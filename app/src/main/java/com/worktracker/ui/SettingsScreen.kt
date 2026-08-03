@@ -172,8 +172,8 @@ private fun JobsSection(vm: AppViewModel) {
 }
 
 @Composable
-private fun BankHolidayFillDialog(onDismiss: () -> Unit, onFill: (com.worktracker.domain.UkNation) -> Unit) {
-    var nation by remember { mutableStateOf(com.worktracker.domain.UkNation.ENGLAND_WALES) }
+private fun BankHolidayFillDialog(onDismiss: () -> Unit, onFill: (com.worktracker.pay.UkNation) -> Unit) {
+    var nation by remember { mutableStateOf(com.worktracker.pay.UkNation.ENGLAND_WALES) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Fill bank holidays") },
@@ -185,7 +185,7 @@ private fun BankHolidayFillDialog(onDismiss: () -> Unit, onFill: (com.worktracke
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))
-                com.worktracker.domain.UkNation.entries.forEach { n ->
+                com.worktracker.pay.UkNation.entries.forEach { n ->
                     SelectionRow(n.label, n == nation) { nation = n }
                 }
             }
@@ -319,6 +319,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
     var postgrad by remember { mutableStateOf(settings.hasPostgradLoan) }
     var ageBand by remember { mutableStateOf(settings.ageBand) }
     var taxBasis by remember { mutableStateOf(settings.taxBasis) }
+    var bankHolidayNation by remember { mutableStateOf(settings.bankHolidayNation) }
 
     fun save() = onSave(settings.copy(
         hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
@@ -326,6 +327,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
         overtimeMultiplier = ot.toDoubleOrNull() ?: 1.0,
         weekendMultiplier = weekendMult.toDoubleOrNull() ?: 1.0,
         bankHolidayMultiplier = bankHolMult.toDoubleOrNull() ?: 1.0,
+        bankHolidayNation = bankHolidayNation,
         pensionScheme = scheme,
         pensionPercent = pct.toDoubleOrNull() ?: 0.0,
         pensionBasis = pensionBasis,
@@ -361,6 +363,19 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
             { InlineFieldRow("Weekend ×", weekendMult, KeyboardType.Decimal) { weekendMult = num(it); save() } },
             { InlineFieldRow("Bank holiday ×", bankHolMult, KeyboardType.Decimal) { bankHolMult = num(it); save() } }
         )
+    )
+    InsetGroup(
+        header = "If you're required to work bank holidays",
+        footer = "For shift/retail-style jobs: automatically applies Bank holiday × to WORKED days " +
+            "that fall on this region's actual bank holidays, instead of the weekend rate. Leave " +
+            "off if you get bank holidays off (mark those days \"Bank holiday\" type instead — " +
+            "still paid, at Bank holiday ×, but not counted as worked).",
+        rows = buildList<@Composable () -> Unit> {
+            add { SelectionRow("Off", bankHolidayNation == null) { bankHolidayNation = null; save() } }
+            com.worktracker.pay.UkNation.entries.forEach { n ->
+                add { SelectionRow(n.label, bankHolidayNation == n) { bankHolidayNation = n; save() } }
+            }
+        }
     )
     val minWage = ageBand.minimumWage(config)
     val rateValue = rate.toDoubleOrNull() ?: settings.hourlyRate

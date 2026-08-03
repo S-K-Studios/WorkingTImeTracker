@@ -175,16 +175,28 @@ object SummaryEngine {
     /** Gross pay (incl. SSP) for one week's worth of cells, before any deductions. */
     private fun grossForWeek(cells: List<DayCell>, schedule: WeeklySchedule, settings: PaySettings, config: TaxYearConfig): Double {
         val mult = settings.overtimeMultiplier
+        // Only computed when the job has opted into auto-detecting bank holidays worked — for
+        // shift workers who are scheduled to work them, as opposed to marking a day BANK_HOLIDAY
+        // (paid but not worked, e.g. an office job that's simply closed that day).
+        val autoBankHolidays: Set<Long> = settings.bankHolidayNation?.let { nation ->
+            val firstDay = cells.firstOrNull()?.epochDay ?: return@let emptySet()
+            BankHolidays.forTaxYear(TaxConfigSet.ukTaxYearStart(firstDay), nation).map { it.toEpochDay() }.toSet()
+        } ?: emptySet()
         val hoursGross = cells.sumOf { c ->
             val rate = rateFor(c.record, settings)
             when (c.status) {
                 // Worked days: paid hours beyond the day's scheduled hours are paid at the overtime
-                // rate; scheduled hours on a Saturday/Sunday are paid at the weekend rate instead.
+                // rate. Scheduled hours get the bank holiday rate if worked on one (and that's been
+                // opted into), otherwise the weekend rate on a Saturday/Sunday, otherwise normal.
                 DayStatus.WORKED_CONFIRMED -> {
                     val normal = minOf(c.paidHours, c.expectedHours)
                     val overtime = (c.paidHours - c.expectedHours).coerceAtLeast(0.0)
-                    val weekendMult = if (Dates.mondayIndex(c.epochDay) >= 5) settings.weekendMultiplier else 1.0
-                    normal * rate * weekendMult + overtime * rate * mult
+                    val premiumMult = when {
+                        c.epochDay in autoBankHolidays -> settings.bankHolidayMultiplier
+                        Dates.mondayIndex(c.epochDay) >= 5 -> settings.weekendMultiplier
+                        else -> 1.0
+                    }
+                    normal * rate * premiumMult + overtime * rate * mult
                 }
                 DayStatus.BANK_HOLIDAY -> c.hours * rate * settings.bankHolidayMultiplier
                 // Annual leave and induction pay at the normal rate.

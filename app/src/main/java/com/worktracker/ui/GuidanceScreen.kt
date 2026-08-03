@@ -161,13 +161,27 @@ fun GuidanceScreen(vm: AppViewModel) {
 
         GuideTopic(
             title = "Bank holidays & premium pay",
-            intro = "Mark a day as \"Bank holiday\" in its entry to pay it at the normal rate, or set " +
-                "a Bank holiday × multiplier in Settings → Pay for extra premium pay on those days. " +
-                "The same goes for scheduled Saturday/Sunday hours with the Weekend × multiplier. " +
-                "\"Fill bank holidays…\" in Settings → Jobs adds this tax year's holidays for you, " +
-                "computed from the real calendar (England & Wales / Scotland / Northern Ireland each " +
-                "have a slightly different list)."
-        ) { }
+            intro = "Two different situations, handled two different ways:"
+        ) {
+            InsetGroup(rows = listOf(
+                { ValueRow("Office-style: day off, still paid", "Mark the day \"Bank holiday\" type") },
+                { ValueRow("Retail/shift-style: required to work it", "Settings → Pay → \"If you're required to work bank holidays\"") }
+            ))
+            GuideParagraph(
+                "If you get bank holidays off but are still paid, mark that day's entry as type " +
+                    "\"Bank holiday\" — it's paid at your Bank holiday × rate without needing to be " +
+                    "logged as worked. \"Fill bank holidays…\" in Settings → Jobs does this for a " +
+                    "whole tax year in one go, computed from the real calendar (England & Wales / " +
+                    "Scotland / Northern Ireland each have a slightly different list)."
+            )
+            GuideParagraph(
+                "If you're instead scheduled to actually work on bank holidays, set your region under " +
+                    "\"If you're required to work bank holidays\" in Settings → Pay. Any day logged as " +
+                    "normal \"Worked\" that falls on that region's bank holiday then automatically gets " +
+                    "the Bank holiday × rate instead of the usual weekend rate — no need to mark " +
+                    "individual days."
+            )
+        }
 
         GuideTopic(
             title = "Your data & privacy",

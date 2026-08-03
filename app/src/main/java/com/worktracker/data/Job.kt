@@ -10,6 +10,7 @@ import com.worktracker.pay.PensionBasis
 import com.worktracker.pay.PensionScheme
 import com.worktracker.pay.StudentLoanPlan
 import com.worktracker.pay.TaxBasis
+import com.worktracker.pay.UkNation
 import com.worktracker.pay.WeeklySchedule
 
 /**
@@ -46,7 +47,9 @@ data class Job(
     val ageBand: String = AgeBand.AGE_21_PLUS.name,
     val weekendMultiplier: Double = 1.0,
     val bankHolidayMultiplier: Double = 1.0,
-    val taxBasis: String = TaxBasis.PERIOD.name
+    val taxBasis: String = TaxBasis.PERIOD.name,
+    /** Empty = off (not auto-detected). Otherwise a [UkNation] name. */
+    val bankHolidayNation: String = ""
 ) {
     fun paySettings(): PaySettings = PaySettings(
         hourlyRate = hourlyRate,
@@ -58,6 +61,7 @@ data class Job(
         overtimeMultiplier = overtimeMultiplier,
         weekendMultiplier = weekendMultiplier,
         bankHolidayMultiplier = bankHolidayMultiplier,
+        bankHolidayNation = bankHolidayNation.takeIf { it.isNotBlank() }?.let { runCatching { UkNation.valueOf(it) }.getOrNull() },
         taxBasis = runCatching { TaxBasis.valueOf(taxBasis) }.getOrDefault(TaxBasis.PERIOD),
         workStartEpochDay = workStartEpochDay,
         leaveEntitlementDays = leaveEntitlementDays,
@@ -113,7 +117,8 @@ data class Job(
             ageBand = settings.ageBand.name,
             weekendMultiplier = settings.weekendMultiplier,
             bankHolidayMultiplier = settings.bankHolidayMultiplier,
-            taxBasis = settings.taxBasis.name
+            taxBasis = settings.taxBasis.name,
+            bankHolidayNation = settings.bankHolidayNation?.name ?: ""
         )
     }
 }

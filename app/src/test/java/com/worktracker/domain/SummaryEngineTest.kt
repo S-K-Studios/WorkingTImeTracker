@@ -8,9 +8,11 @@ import com.worktracker.pay.PensionScheme
 import com.worktracker.pay.TaxBasis
 import com.worktracker.pay.TaxConfigSet
 import com.worktracker.pay.TaxYearConfig
+import com.worktracker.pay.UkNation
 import com.worktracker.pay.WeeklySchedule
 import com.worktracker.util.DayRange
 import com.worktracker.util.Dates
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -109,6 +111,36 @@ class SummaryEngineTest {
         assertEquals(24.65, s.ssp, 0.01)
         // Gross = 32h worked (£320) + SSP (£24.65)
         assertEquals(PayCalculator.forPeriod(344.65, settings, config).gross, s.gross, 0.01)
+    }
+
+    @Test
+    fun bankHolidayNation_appliesPremiumToWorkedDayFallingOnActualBankHoliday() {
+        // Christmas Day 2026 is a Friday — a normal weekday, so this only tests the bank-holiday
+        // auto-detect logic, not the weekend one.
+        val christmasWeekMonday = LocalDate.of(2026, 12, 21).toEpochDay() // Mon 21 Dec 2026
+        val christmasWeek = DayRange(christmasWeekMonday, christmasWeekMonday + 7)
+        val christmasDay = LocalDate.of(2026, 12, 25).toEpochDay()
+        val shiftSettings = settings.copy(bankHolidayMultiplier = 1.5, bankHolidayNation = UkNation.ENGLAND_WALES)
+        val recs = christmasWeek.days().take(5).map { day -> // Mon-Fri, 8h each including Christmas Day
+            DayRecord(1L, day, RecordType.WORKED.name, 8.0, confirmed = true)
+        }
+        val result = SummaryEngine.weekSummary(christmasWeek, recs, rota, shiftSettings, config)
+        // 4 normal weekdays * 8h * £10 = 320, plus Christmas Day 8h * £10 * 1.5 = 120. Total 440.
+        assertTrue(recs.any { it.epochDay == christmasDay })
+        assertEquals(PayCalculator.forPeriod(440.0, shiftSettings, config).gross, result.gross, 0.01)
+    }
+
+    @Test
+    fun bankHolidayNation_off_leavesWorkedDaysAtWeekdayOrWeekendRateOnly() {
+        val christmasWeekMonday = LocalDate.of(2026, 12, 21).toEpochDay()
+        val christmasWeek = DayRange(christmasWeekMonday, christmasWeekMonday + 7)
+        val shiftSettings = settings.copy(bankHolidayMultiplier = 1.5) // bankHolidayNation left null (off)
+        val recs = christmasWeek.days().take(5).map { day ->
+            DayRecord(1L, day, RecordType.WORKED.name, 8.0, confirmed = true)
+        }
+        val result = SummaryEngine.weekSummary(christmasWeek, recs, rota, shiftSettings, config)
+        // No auto-detection -> all 5 weekdays at the normal rate: 5*8*10 = 400.
+        assertEquals(PayCalculator.forPeriod(400.0, shiftSettings, config).gross, result.gross, 0.01)
     }
 
     @Test
