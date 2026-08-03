@@ -1,6 +1,5 @@
 package com.worktracker.ui
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
@@ -83,10 +82,12 @@ private fun JobsSection(vm: AppViewModel) {
     val jobs by vm.jobs.collectAsStateWithLifecycle()
     val allRecords by vm.allRecords.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
+    val rota by vm.currentRota.collectAsStateWithLifecycle()
     var addOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
+    var holidaysOpen by remember { mutableStateOf(false) }
     val current = jobs.firstOrNull { it.id == currentJobId }
 
     InsetGroup(
@@ -98,10 +99,31 @@ private fun JobsSection(vm: AppViewModel) {
             }
             add { NavRow("Add a job", titleColor = ios.blue, showChevron = false) { addOpen = true } }
             add { NavRow("Rename current job", titleColor = ios.blue, showChevron = false) { renameOpen = true } }
+            add { NavRow("Fill bank holidays…", titleColor = ios.blue, showChevron = false) { holidaysOpen = true } }
             add { NavRow("Clear this job's records", titleColor = ios.orange, showChevron = false) { clearOpen = true } }
             if (jobs.size > 1) add { NavRow("Delete current job", titleColor = ios.red, showChevron = false) { deleteOpen = true } }
         }
     )
+
+    if (holidaysOpen) {
+        BankHolidayFillDialog(
+            onDismiss = { holidaysOpen = false },
+            onFill = { nation ->
+                holidaysOpen = false
+                val job = current ?: return@BankHolidayFillDialog
+                val taxYearStart = com.worktracker.pay.TaxConfigSet.ukTaxYearStart(com.worktracker.util.Dates.today())
+                val dates = com.worktracker.domain.BankHolidays.forTaxYear(taxYearStart, nation).map { it.toEpochDay() }
+                val existingDays = allRecords.filter { it.jobId == job.id }.map { it.epochDay }.toSet()
+                val toAdd = dates.filter { it !in existingDays && rota.expectedFor(it) > 0.0 }
+                if (toAdd.isEmpty()) return@BankHolidayFillDialog
+                val records = toAdd.map { day ->
+                    com.worktracker.data.DayRecord(job.id, day, com.worktracker.data.RecordType.BANK_HOLIDAY.name, rota.expectedFor(day), confirmed = true)
+                }
+                vm.restoreRecords(records)
+                showUndo("Added ${records.size} bank holiday(s)") { vm.removeRecords(toAdd) }
+            }
+        )
+    }
 
     if (clearOpen) {
         AlertDialog(
@@ -133,11 +155,44 @@ private fun JobsSection(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { deleteOpen = false },
             title = { Text("Delete job?") },
-            text = { Text("This permanently deletes \"${current?.name}\" and all of its records. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { deleteOpen = false; current?.let { vm.deleteJob(it.id) } }) { Text("Delete") } },
+            text = { Text("This permanently deletes \"${current?.name}\" and all of its records.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteOpen = false
+                    current?.let { job ->
+                        val records = allRecords.filter { it.jobId == job.id }
+                        vm.deleteJob(job.id)
+                        showUndo("Deleted \"${job.name}\"") { vm.restoreJob(job, records) }
+                    }
+                }) { Text("Delete") }
+            },
             dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text("Cancel") } }
         )
     }
+}
+
+@Composable
+private fun BankHolidayFillDialog(onDismiss: () -> Unit, onFill: (com.worktracker.domain.UkNation) -> Unit) {
+    var nation by remember { mutableStateOf(com.worktracker.domain.UkNation.ENGLAND_WALES) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Fill bank holidays") },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                Text(
+                    "Adds this tax year's bank holidays as confirmed days, using your scheduled hours " +
+                        "for each date. Only fills days you don't already have a record for.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(12.dp))
+                com.worktracker.domain.UkNation.entries.forEach { n ->
+                    SelectionRow(n.label, n == nation) { nation = n }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onFill(nation) }) { Text("Fill") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable
@@ -584,7 +639,12 @@ private fun BackupSection(vm: AppViewModel) {
     val ios = LocalIos.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var confirmUri by remember { mutableStateOf<Uri?>(null) }
+    var encryptExport by remember { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf("") }
+    var pendingEncryptedContent by remember { mutableStateOf<String?>(null) }
+    var importPassword by remember { mutableStateOf("") }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var confirmContent by remember { mutableStateOf<String?>(null) }
     fun toast(m: String) = android.widget.Toast.makeText(context, m, android.widget.Toast.LENGTH_SHORT).show()
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -592,12 +652,22 @@ private fun BackupSection(vm: AppViewModel) {
         scope.launch {
             runCatching {
                 val json = vm.buildBackupJson()
-                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                val content = if (encryptExport && exportPassword.isNotBlank())
+                    com.worktracker.util.BackupCrypto.encrypt(json, exportPassword) else json
+                context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
             }.onSuccess { toast("Backup saved") }.onFailure { toast("Backup failed") }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) confirmUri = uri
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("empty")
+            }.onSuccess { content ->
+                if (com.worktracker.util.BackupCrypto.isEncrypted(content)) pendingEncryptedContent = content
+                else confirmContent = content
+            }.onFailure { toast("Restore failed: couldn't read file") }
+        }
     }
 
     InsetGroup(
@@ -607,24 +677,68 @@ private fun BackupSection(vm: AppViewModel) {
             { NavRow("Restore (import JSON)", titleColor = ios.blue, showChevron = false) { importLauncher.launch(arrayOf("application/json", "*/*")) } }
         )
     )
+    InsetGroup(
+        footer = "Optional: encrypt the exported file with a password (AES-256), so it's unreadable " +
+            "to anyone who gets hold of it without also knowing the password. You'll need the same " +
+            "password to restore it. If you forget it, the backup can't be recovered.",
+        rows = buildList<@Composable () -> Unit> {
+            add { SwitchRow("Encrypt backup with a password", encryptExport) { encryptExport = it } }
+            if (encryptExport) {
+                add {
+                    FieldRow("Password", exportPassword, { exportPassword = it }, KeyboardType.Password,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                }
+            }
+        }
+    )
 
-    if (confirmUri != null) {
+    if (pendingEncryptedContent != null) {
         AlertDialog(
-            onDismissRequest = { confirmUri = null },
+            onDismissRequest = { pendingEncryptedContent = null; importPassword = ""; importError = null },
+            title = { Text("Encrypted backup") },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text("This backup is password-protected. Enter the password to restore it.")
+                    Spacer(Modifier.height(10.dp))
+                    FieldRow("Password", importPassword, { importPassword = it; importError = null }, KeyboardType.Password,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                    if (importError != null) {
+                        Text(importError ?: "", style = MaterialTheme.typography.bodySmall, color = ios.red)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val encrypted = pendingEncryptedContent ?: return@TextButton
+                    runCatching { com.worktracker.util.BackupCrypto.decrypt(encrypted, importPassword) }
+                        .onSuccess {
+                            confirmContent = it
+                            pendingEncryptedContent = null; importPassword = ""; importError = null
+                        }
+                        .onFailure { importError = "Wrong password, or the file is corrupt." }
+                }) { Text("Decrypt") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingEncryptedContent = null; importPassword = ""; importError = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (confirmContent != null) {
+        AlertDialog(
+            onDismissRequest = { confirmContent = null },
             title = { Text("Restore backup?") },
             text = { Text("This replaces all data currently in the app with the backup file. This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    val uri = confirmUri!!; confirmUri = null
+                    val content = confirmContent!!; confirmContent = null
                     scope.launch {
-                        runCatching {
-                            val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("empty")
-                            vm.restoreFromJson(json)
-                        }.onSuccess { toast("Data restored") }.onFailure { toast("Restore failed: invalid file") }
+                        runCatching { vm.restoreFromJson(content) }
+                            .onSuccess { toast("Data restored") }.onFailure { toast("Restore failed: invalid file") }
                     }
                 }) { Text("Restore") }
             },
-            dismissButton = { TextButton(onClick = { confirmUri = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmContent = null }) { Text("Cancel") } }
         )
     }
 }

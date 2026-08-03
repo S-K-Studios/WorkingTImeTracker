@@ -3,6 +3,7 @@ package com.worktracker.data
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +23,9 @@ interface JobDao {
     @Query("SELECT * FROM jobs WHERE id = :id")
     suspend fun getById(id: Long): Job?
 
-    @Insert
+    // REPLACE so restoring a just-deleted job (with its original, explicit id) after an
+    // "Undo" always succeeds even if the row briefly existed and was removed.
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(job: Job): Long
 
     @Update

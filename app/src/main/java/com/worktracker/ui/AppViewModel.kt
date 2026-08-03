@@ -94,6 +94,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshWidget()
     }
     fun deleteJob(id: Long) = viewModelScope.launch { repo.deleteJob(id); refreshWidget() }
+    /** Re-insert a just-deleted job with its records — backs the "Undo" action on delete job. */
+    fun restoreJob(job: Job, records: List<DayRecord>) = viewModelScope.launch {
+        repo.restoreJob(job, records)
+        setCurrentJob(job.id)
+        refreshWidget()
+    }
 
     fun updateCurrentJobSettings(s: PaySettings) = viewModelScope.launch {
         val job = currentJob.value ?: return@launch
@@ -131,6 +137,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         records.forEach { repo.upsert(it) }
         refreshWidget()
     }
+    /** Delete records for the given days of the current job — backs "Undo" on a bulk add. */
+    fun removeRecords(epochDays: List<Long>) = viewModelScope.launch {
+        epochDays.forEach { repo.deleteDay(currentJobId.value, it) }
+        refreshWidget()
+    }
 
     // --- Global settings ---
     fun updateTaxConfig(c: TaxYearConfig) = repo.settings.updateTaxConfig(c)
@@ -145,6 +156,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearCurrentJobRecords() = viewModelScope.launch { repo.clearJobRecords(currentJobId.value); refreshWidget() }
     fun clearAllData() = viewModelScope.launch { repo.clearAllData(); refreshWidget() }
+
+    /** A full snapshot of everything the app holds — capture before a destructive action to undo it. */
+    suspend fun snapshotAll(): BackupManager.Snapshot = repo.snapshot()
+    fun restoreSnapshot(snapshot: BackupManager.Snapshot) = viewModelScope.launch {
+        repo.restore(snapshot)
+        refreshWidget()
+    }
 
     suspend fun buildBackupJson(): String = BackupManager.export(repo.snapshot())
     suspend fun restoreFromJson(json: String) { repo.restore(BackupManager.import(json)); refreshWidget() }

@@ -43,6 +43,12 @@ class Repository private constructor(
         }
     }
 
+    /** Re-insert a just-deleted job together with its records — backs "Undo" on delete job. */
+    suspend fun restoreJob(job: Job, records: List<DayRecord>) {
+        jobDao.insert(job)
+        if (records.isNotEmpty()) dao.insertAll(records)
+    }
+
     fun setCurrentJob(id: Long) = settings.setCurrentJobId(id)
 
     suspend fun currentJob(): Job? =

@@ -308,7 +308,8 @@ fun IosField(
     placeholder: String,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None
 ) {
     val ios = LocalIos.current
     BasicTextField(
@@ -318,6 +319,7 @@ fun IosField(
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = ios.label),
         cursorBrush = SolidColor(ios.blue),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        visualTransformation = visualTransformation,
         modifier = modifier,
         decorationBox = { inner ->
             Box(
@@ -337,13 +339,14 @@ fun FieldRow(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None
 ) {
     val ios = LocalIos.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel,
             modifier = Modifier.padding(bottom = 6.dp))
-        IosField(value, onValueChange, label, Modifier.fillMaxWidth(), keyboardType)
+        IosField(value, onValueChange, label, Modifier.fillMaxWidth(), keyboardType, visualTransformation = visualTransformation)
     }
 }
 

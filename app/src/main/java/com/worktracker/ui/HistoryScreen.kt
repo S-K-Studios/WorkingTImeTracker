@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.worktracker.data.DayRecord
+import com.worktracker.data.RecordType
 import com.worktracker.domain.DayStatus
 import com.worktracker.domain.SummaryEngine
 import com.worktracker.ui.theme.LocalIos
@@ -110,10 +112,29 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
             CalendarGrid(cells, today, onEdit)
             CalendarLegend()
         } else {
+            val pendingDays = cells.filter { it.status == DayStatus.WORKED_PENDING && it.expectedHours > 0.0 }
+            if (pendingDays.size > 1) {
+                ContentPadding {
+                    PrimaryButton("Confirm all ${pendingDays.size} scheduled days", onClick = {
+                        pendingDays.forEach {
+                            vm.upsert(DayRecord(currentJobId, it.epochDay, RecordType.WORKED.name, it.expectedHours, confirmed = true))
+                        }
+                    })
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             InsetGroup(
                 header = "Days",
                 rows = cells.map { cell ->
-                    { DayRowContent(cell, cell.epochDay == today, SummaryEngine.rateFor(cell.record, settings), { onEdit(cell.epochDay) }, null) }
+                    {
+                        DayRowContent(
+                            cell, cell.epochDay == today, SummaryEngine.rateFor(cell.record, settings),
+                            { onEdit(cell.epochDay) },
+                            onConfirm = {
+                                vm.upsert(DayRecord(currentJobId, cell.epochDay, RecordType.WORKED.name, cell.expectedHours, confirmed = true))
+                            }
+                        )
+                    }
                 }
             )
         }

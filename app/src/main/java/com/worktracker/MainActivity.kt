@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTimeFilled
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +64,7 @@ import androidx.navigation.compose.rememberNavController
 import com.worktracker.ui.AppViewModel
 import com.worktracker.ui.DeleteDataScreen
 import com.worktracker.ui.EditDayScreen
+import com.worktracker.ui.GuidanceScreen
 import com.worktracker.ui.HistoryScreen
 import com.worktracker.ui.HomeScreen
 import com.worktracker.ui.PrimaryButton
@@ -91,6 +94,7 @@ private sealed class Dest(
 ) {
     data object Home : Dest("home", "Track", Icons.Outlined.AccessTime, Icons.Filled.AccessTimeFilled)
     data object History : Dest("history", "History", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth)
+    data object Guide : Dest("guide", "Guide", Icons.Outlined.Info, Icons.Filled.Info)
     data object Settings : Dest("settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings)
 }
 
@@ -98,7 +102,7 @@ private sealed class Dest(
 private fun AppRoot() {
     val nav = rememberNavController()
     val vm: AppViewModel = viewModel()
-    val tabs = listOf(Dest.Home, Dest.History, Dest.Settings)
+    val tabs = listOf(Dest.Home, Dest.History, Dest.Guide, Dest.Settings)
 
     val onboarded by vm.onboarded.collectAsStateWithLifecycle()
     if (!onboarded) {
@@ -206,6 +210,9 @@ private fun AppRoot() {
                 }
                 composable(Dest.History.route) {
                     HistoryScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
+                }
+                composable(Dest.Guide.route) {
+                    GuidanceScreen(vm)
                 }
                 composable(Dest.Settings.route) {
                     SettingsScreen(vm, onDeleteAllData = { nav.navigate("delete-data") })
