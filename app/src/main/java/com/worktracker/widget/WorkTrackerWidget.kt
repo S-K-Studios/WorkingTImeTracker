@@ -72,7 +72,7 @@ class WorkTrackerWidget : GlanceAppWidget() {
             val byDay = records.associateBy { it.epochDay }
             val rota = job.rota()
             val settings = job.paySettings()
-            val summary = SummaryEngine.weekSummary(week, records, rota, settings, config)
+            val summary = SummaryEngine.weekSummary(week, records, rota, settings, config, configSet)
             val cells = SummaryEngine.buildCells(week.days(), byDay, rota, settings.workStartEpochDay)
             val todayCell = cells.firstOrNull { it.epochDay == today }
             val pending = todayCell?.status == DayStatus.WORKED_PENDING && todayCell.expectedHours > 0.0

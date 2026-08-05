@@ -27,7 +27,11 @@ class BackupManagerTest {
             ),
             configSet = TaxConfigSet(listOf(
                 TaxYearConfig(taxYearStart = 2026, sspWeeklyRate = 123.25),
-                TaxYearConfig(taxYearStart = 2027, sspWeeklyRate = 130.0, personalAllowance = 13000.0)
+                TaxYearConfig(
+                    taxYearStart = 2027, sspWeeklyRate = 130.0, personalAllowance = 13000.0,
+                    // Away from defaults so a field silently dropped during (de)serialisation fails this test.
+                    studentLoanPlan1Threshold = 27_000.0, qualifyingEarningsLower = 6_500.0, nmwUnder18 = 8.0
+                )
             )),
             reminders = ReminderSettings(dailyConfirm = true, reminderHour = 9, weeklyDayIndex = 5)
         )

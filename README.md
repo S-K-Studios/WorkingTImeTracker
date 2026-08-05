@@ -36,7 +36,16 @@ Open in Android Studio and Run, or from a terminal:
 ```bash
 ./gradlew installDebug      # build + install on a connected device/emulator
 ./gradlew testDebugUnitTest # run the tax / NI / SSP unit tests
+./gradlew bundleRelease     # signed .aab for Play Console (requires keystore.properties)
 ```
+
+Play Console requires an Android App Bundle (`.aab`), not an APK — use `bundleRelease`, not
+`assembleRelease`, for store submissions. Signing reads from `keystore.properties`
+(gitignored; see `app/build.gradle.kts`) — keep that file and its keystore backed up
+somewhere safe outside this machine, since losing them blocks future updates to a published
+listing. The privacy policy required for the Play Console listing is at
+[`docs/privacy-policy.html`](docs/privacy-policy.html) — host it (e.g. GitHub Pages) and
+use that URL in the store listing.
 
 ## Project layout
 

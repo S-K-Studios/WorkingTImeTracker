@@ -23,6 +23,18 @@ object ConfigJson {
         put("niAdditionalRate", c.niAdditionalRate)
         put("sspWeeklyRate", c.sspWeeklyRate)
         put("sspPercentOfAwe", c.sspPercentOfAwe)
+        put("studentLoanPlan1Threshold", c.studentLoanPlan1Threshold)
+        put("studentLoanPlan2Threshold", c.studentLoanPlan2Threshold)
+        put("studentLoanPlan4Threshold", c.studentLoanPlan4Threshold)
+        put("studentLoanPlan5Threshold", c.studentLoanPlan5Threshold)
+        put("studentLoanRate", c.studentLoanRate)
+        put("postgradLoanThreshold", c.postgradLoanThreshold)
+        put("postgradLoanRate", c.postgradLoanRate)
+        put("qualifyingEarningsLower", c.qualifyingEarningsLower)
+        put("qualifyingEarningsUpper", c.qualifyingEarningsUpper)
+        put("nmwUnder18", c.nmwUnder18)
+        put("nmw18To20", c.nmw18To20)
+        put("nmw21Plus", c.nmw21Plus)
     }
 
     fun fromJson(o: JSONObject): TaxYearConfig {
@@ -41,7 +53,19 @@ object ConfigJson {
             niMainRate = o.optDouble("niMainRate", d.niMainRate),
             niAdditionalRate = o.optDouble("niAdditionalRate", d.niAdditionalRate),
             sspWeeklyRate = o.optDouble("sspWeeklyRate", d.sspWeeklyRate),
-            sspPercentOfAwe = o.optDouble("sspPercentOfAwe", d.sspPercentOfAwe)
+            sspPercentOfAwe = o.optDouble("sspPercentOfAwe", d.sspPercentOfAwe),
+            studentLoanPlan1Threshold = o.optDouble("studentLoanPlan1Threshold", d.studentLoanPlan1Threshold),
+            studentLoanPlan2Threshold = o.optDouble("studentLoanPlan2Threshold", d.studentLoanPlan2Threshold),
+            studentLoanPlan4Threshold = o.optDouble("studentLoanPlan4Threshold", d.studentLoanPlan4Threshold),
+            studentLoanPlan5Threshold = o.optDouble("studentLoanPlan5Threshold", d.studentLoanPlan5Threshold),
+            studentLoanRate = o.optDouble("studentLoanRate", d.studentLoanRate),
+            postgradLoanThreshold = o.optDouble("postgradLoanThreshold", d.postgradLoanThreshold),
+            postgradLoanRate = o.optDouble("postgradLoanRate", d.postgradLoanRate),
+            qualifyingEarningsLower = o.optDouble("qualifyingEarningsLower", d.qualifyingEarningsLower),
+            qualifyingEarningsUpper = o.optDouble("qualifyingEarningsUpper", d.qualifyingEarningsUpper),
+            nmwUnder18 = o.optDouble("nmwUnder18", d.nmwUnder18),
+            nmw18To20 = o.optDouble("nmw18To20", d.nmw18To20),
+            nmw21Plus = o.optDouble("nmw21Plus", d.nmw21Plus)
         )
     }
 
