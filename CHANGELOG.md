@@ -3,7 +3,7 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
-## 1.5.0.0.0 — Audit, fixes and UI/UX refresh (versionCode 7)
+## 1.5.0.0.0 — 2026-11-26 — Audit, fixes and UI/UX refresh (versionCode 7)
 
 ### Fixed (engine, with regression tests in `EngineAuditTest`)
 - Auto-detected bank holidays were missed when a Mon–Sun week straddled 6 April (e.g. Good Friday 2023);
