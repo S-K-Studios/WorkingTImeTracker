@@ -2,7 +2,7 @@
 
 A private, offline Android app for keeping a record of hours worked and estimating UK take-home pay. Built as an ad-free, fully-controlled alternative to store apps — it has **no `INTERNET` permission**, so it cannot show ads, track you, or send your data anywhere.
 
-**Publisher:** SK Studios (Personal Use Only) · **Version:** 1.5.0 (single source: `versionName` in `app/build.gradle.kts`)
+**Publisher:** SK Studios (Personal Use Only) · **Version:** 1.5.0.0.0 (single source: `versionName` in `app/build.gradle.kts`)
 
 ## What it does
 

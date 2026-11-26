@@ -76,7 +76,14 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         val version = remember {
             runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
         }
-        SectionFooter("Work Time Tracker v$version · SK Studios (Personal Use Only)")
+        ContentPadding {
+            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppLogoMark(size = 28.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Work Time Tracker v$version · SK Studios (Personal Use Only)",
+                    style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+            }
+        }
     }
 }
 

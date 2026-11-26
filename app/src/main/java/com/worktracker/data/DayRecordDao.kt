@@ -1,7 +1,6 @@
 package com.worktracker.data
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -23,9 +22,6 @@ interface DayRecordDao {
 
     @Upsert
     suspend fun upsert(record: DayRecord)
-
-    @Delete
-    suspend fun delete(record: DayRecord)
 
     @Query("DELETE FROM day_records WHERE jobId = :jobId AND epochDay = :epochDay")
     suspend fun deleteByDay(jobId: Long, epochDay: Long)

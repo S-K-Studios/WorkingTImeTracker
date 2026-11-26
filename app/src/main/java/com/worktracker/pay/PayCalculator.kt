@@ -174,7 +174,7 @@ object PayCalculator {
         }
 
         // K codes carry a negative allowance (added to taxable income).
-        val allowance = allowanceForCode(core, income, config) * fraction
+        val allowance = allowanceForCode(core, income, config, fraction)
         val taxable = max(0.0, income - allowance)
         if (taxable <= 0.0) return 0.0
 
@@ -208,6 +208,11 @@ object PayCalculator {
         }
         return applyTaper(base, income, config)
     }
+
+    /** Taper on the annualised run-rate, scaled back to [fraction] of the year (cumulative basis). */
+    private fun allowanceForCode(core: String, income: Double, config: TaxYearConfig, fraction: Double): Double =
+        if (core.startsWith("K")) allowanceForCode(core, income, config) * fraction
+        else allowanceForCode(core, income / fraction, config) * fraction
 
     /** Personal allowance tapers £1 for every £2 of income above the taper threshold. */
     private fun applyTaper(allowance: Double, income: Double, config: TaxYearConfig): Double {

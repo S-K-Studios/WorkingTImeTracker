@@ -27,10 +27,11 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import androidx.glance.color.ColorProvider
 import com.worktracker.MainActivity
 import com.worktracker.data.DayRecord
 import com.worktracker.data.RecordType
@@ -40,14 +41,17 @@ import com.worktracker.domain.SummaryEngine
 import com.worktracker.util.Dates
 import com.worktracker.util.Format
 
-private val WidgetBackground = Color(0xFF1C1C1E)
-private val WidgetBlue = Color(0xFF0A84FF)
-private val WidgetLabel = Color(0xFFAEAEB2)
-private val WidgetWhite = Color(0xFFFFFFFF)
+// Same slate / teal-emerald palette as the app theme (ui/theme/Color.kt), light and dark.
+private val WidgetBackground = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF16222A))
+private val WidgetAccent = ColorProvider(day = Color(0xFF0B7A63), night = Color(0xFF3DD6A5))
+private val WidgetOnAccent = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF06231B))
+private val WidgetLabel = ColorProvider(day = Color(0xFF4A5B67), night = Color(0xFFA9B8C1))
+private val WidgetText = ColorProvider(day = Color(0xFF0F1B24), night = Color(0xFFEAF1F4))
 
 private val jobIdKey = ActionParameters.Key<Long>("jobId")
 private val epochDayKey = ActionParameters.Key<Long>("epochDay")
-private val hoursKey = ActionParameters.Key<Float>("hours")
+// Passed as text: a Float would turn 7.3 into 7.300000190734863 when stored as the day's hours.
+private val hoursKey = ActionParameters.Key<String>("hours")
 
 class WorkTrackerWidget : GlanceAppWidget() {
 
@@ -111,29 +115,24 @@ private fun WidgetContent(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(WidgetBackground)
-            .cornerRadius(20.dp)
+            .cornerRadius(24.dp)
             .padding(16.dp)
             .clickable(actionStartActivity<MainActivity>())
     ) {
         Text(
             text = jobName?.let { "This week · $it" } ?: "This week",
-            style = TextStyle(color = ColorProvider(WidgetLabel), fontSize = 12.sp)
+            style = TextStyle(color = WidgetLabel, fontSize = 12.sp),
+            maxLines = 1
         )
         Spacer(modifier = GlanceModifier.height(6.dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             Column(modifier = GlanceModifier.defaultWeight()) {
-                Text(
-                    text = Format.hours(workedHours),
-                    style = TextStyle(color = ColorProvider(WidgetWhite), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                )
-                Text(text = "Worked", style = TextStyle(color = ColorProvider(WidgetLabel), fontSize = 11.sp))
+                Text(text = Format.hours(workedHours), style = FigureStyle)
+                Text(text = "Worked", style = TextStyle(color = WidgetLabel, fontSize = 12.sp))
             }
             Column {
-                Text(
-                    text = Format.money(takeHome),
-                    style = TextStyle(color = ColorProvider(WidgetWhite), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                )
-                Text(text = "Take-home", style = TextStyle(color = ColorProvider(WidgetLabel), fontSize = 11.sp))
+                Text(text = Format.money(takeHome), style = FigureStyle)
+                Text(text = "Take-home", style = TextStyle(color = WidgetLabel, fontSize = 12.sp))
             }
         }
         if (canConfirmToday) {
@@ -141,14 +140,14 @@ private fun WidgetContent(
             Row(
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .height(36.dp)
-                    .background(WidgetBlue)
-                    .cornerRadius(10.dp)
+                    .height(48.dp)
+                    .background(WidgetAccent)
+                    .cornerRadius(14.dp)
                     .clickable(actionRunCallback<ConfirmTodayAction>(
                         actionParametersOf(
                             jobIdKey to jobId,
                             epochDayKey to today,
-                            hoursKey to expectedHours.toFloat()
+                            hoursKey to expectedHours.toString()
                         )
                     )),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -156,20 +155,30 @@ private fun WidgetContent(
             ) {
                 Text(
                     text = "Confirm today (${Format.hours(expectedHours)})",
-                    style = TextStyle(color = ColorProvider(WidgetWhite), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    style = TextStyle(color = WidgetOnAccent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 )
             }
         }
     }
 }
 
+// Glance cannot set OpenType features, so figures use a monospaced face: every digit is the same
+// width, the same effect as the app's "tnum" tabular numerals.
+private val FigureStyle = TextStyle(
+    color = WidgetText, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace
+)
+
 class ConfirmTodayAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val jobId = parameters[jobIdKey] ?: return
         val day = parameters[epochDayKey] ?: return
-        val hours = parameters[hoursKey]?.toDouble() ?: return
+        val hours = parameters[hoursKey]?.toDoubleOrNull() ?: return
         val repo = Repository.get(context)
-        repo.upsert(DayRecord(jobId, day, RecordType.WORKED.name, hours, confirmed = true))
+        // The widget can be stale: never overwrite leave/sick/etc. recorded since it last drew.
+        val existing = repo.getByDay(jobId, day)
+        if (existing == null || (existing.recordType == RecordType.WORKED && !existing.confirmed)) {
+            repo.upsert(DayRecord(jobId, day, RecordType.WORKED.name, hours, confirmed = true))
+        }
         WorkTrackerWidget.refresh(context)
     }
 }

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -62,10 +64,12 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
         Modifier.clip(RoundedCornerShape(16.dp))
             .background(if (selected) ios.blue else ios.field)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) Color.White else ios.label,
+            color = if (selected) ios.onAccent else ios.label,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
@@ -111,7 +115,8 @@ fun DayRowContent(
                 },
                 style = MaterialTheme.typography.bodyLarge, color = ios.label, fontWeight = FontWeight.Medium
             )
-            Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor)
+            Spacer(Modifier.height(3.dp))
+            StatusPill(status, statusColor)
             if (cell.record?.note?.isNotBlank() == true) {
                 Text(cell.record.note, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
             }
@@ -120,9 +125,11 @@ fun DayRowContent(
             cell.status == DayStatus.WORKED_PENDING && cell.expectedHours > 0.0 && onConfirm != null ->
                 Text("Confirm", style = MaterialTheme.typography.bodyLarge, color = ios.blue,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable(onClick = onConfirm).padding(horizontal = 6.dp, vertical = 4.dp))
+                    modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onConfirm)
+                        .padding(horizontal = 8.dp).wrapContentHeight(Alignment.CenterVertically))
             cell.status == DayStatus.WORKED_CONFIRMED ->
-                Text(Format.money(cell.paidHours * rate), style = MaterialTheme.typography.bodyLarge, color = ios.label)
+                Text(Format.money(cell.paidHours * rate), style = MaterialTheme.typography.bodyLarge, color = ios.label,
+                    fontWeight = FontWeight.SemiBold)
             else -> {}
         }
         Spacer(Modifier.width(4.dp))

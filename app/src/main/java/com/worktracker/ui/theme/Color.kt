@@ -1,0 +1,57 @@
+package com.worktracker.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+/**
+ * Semantic palette (slate surfaces + teal-emerald accent), provided via [LocalIos].
+ * The class keeps its original field names so every screen keeps compiling: [blue] is the
+ * brand accent (teal-emerald), not blue. Text/accent pairs meet WCAG AA (>= 4.5:1) in both
+ * themes; [onAccent] is the text colour to use on top of [blue] and [red] fills.
+ */
+data class IosPalette(
+    val blue: Color,
+    val green: Color,
+    val red: Color,
+    val orange: Color,
+    val purple: Color,
+    val groupedBackground: Color,
+    val card: Color,
+    val field: Color,
+    val label: Color,
+    val secondaryLabel: Color,
+    val tertiaryLabel: Color,
+    val separator: Color,
+    val onAccent: Color
+)
+
+internal val LightIos = IosPalette(
+    blue = Color(0xFF0B7A63),
+    green = Color(0xFF1E7B45),
+    red = Color(0xFFC62828),
+    orange = Color(0xFFA85A00),
+    purple = Color(0xFF5B4BB5),
+    groupedBackground = Color(0xFFF1F5F7),
+    card = Color(0xFFFFFFFF),
+    field = Color(0xFFE4EBEF),
+    label = Color(0xFF0F1B24),
+    secondaryLabel = Color(0xFF4A5B67),
+    tertiaryLabel = Color(0xFF5F6E79),
+    separator = Color(0xFFD3DCE1),
+    onAccent = Color(0xFFFFFFFF)
+)
+
+internal val DarkIos = IosPalette(
+    blue = Color(0xFF3DD6A5),
+    green = Color(0xFF5BD08A),
+    red = Color(0xFFFF8A80),
+    orange = Color(0xFFFFB74D),
+    purple = Color(0xFFB3A8FF),
+    groupedBackground = Color(0xFF0C1317),
+    card = Color(0xFF16222A),
+    field = Color(0xFF22313A),
+    label = Color(0xFFEAF1F4),
+    secondaryLabel = Color(0xFFA9B8C1),
+    tertiaryLabel = Color(0xFF8394A0),
+    separator = Color(0xFF2B3B45),
+    onAccent = Color(0xFF06231B)
+)

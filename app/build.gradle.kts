@@ -21,8 +21,9 @@ android {
         applicationId = "com.worktracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5.0"
+        // versionName = MAJOR.MINOR.PATCH.BUILD.ISSUE (ISSUE 0 = planned release); see CHANGELOG.md.
+        versionCode = 7
+        versionName = "1.5.0.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

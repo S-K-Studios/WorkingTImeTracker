@@ -73,9 +73,9 @@ abstract class AppDatabase : RoomDatabase() {
                     "worktracker.db"
                 )
                     .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
-                    // Destructive only as a last resort for gaps without a written migration;
-                    // JSON backup/restore is the user-facing safety net.
-                    .fallbackToDestructiveMigration()
+                    // Pre-v3 schemas have no written migration; any other version gap fails loudly
+                    // rather than silently wiping the user's records.
+                    .fallbackToDestructiveMigrationFrom(1, 2)
                     .build().also { INSTANCE = it }
             }
     }

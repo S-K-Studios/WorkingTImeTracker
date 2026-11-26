@@ -112,15 +112,19 @@ object BackupManager {
         root.optJSONArray("records")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                // An unknown type would make DayRecord.recordType throw on every later launch.
+                val type = o.getString("type")
+                if (RecordType.entries.none { it.name == type }) continue
+                val hours = o.optDouble("hours", 0.0).let { if (it.isNaN()) 0.0 else it.coerceIn(0.0, 24.0) }
                 records.add(DayRecord(
                     jobId = o.optLong("jobId", jobs.firstOrNull()?.id ?: 1L),
                     epochDay = o.getLong("epochDay"),
-                    type = o.getString("type"),
-                    hours = o.optDouble("hours", 0.0),
+                    type = type,
+                    hours = hours,
                     confirmed = o.optBoolean("confirmed", true),
                     note = o.optString("note", ""),
                     rateOverride = if (o.has("rateOverride")) o.optDouble("rateOverride") else null,
-                    breakMinutes = o.optInt("breakMinutes", 0)
+                    breakMinutes = o.optInt("breakMinutes", 0).coerceIn(0, (hours * 60).toInt())
                 ))
             }
         }

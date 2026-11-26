@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -79,15 +82,16 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous", tint = ios.blue,
-                modifier = Modifier.clickable { offset-- }.padding(8.dp))
+                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable { offset-- }.padding(12.dp))
             Text(periodLabel, style = MaterialTheme.typography.titleMedium, color = ios.label,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next",
                 tint = if (offset < 0) ios.blue else ios.tertiaryLabel,
-                modifier = Modifier.clickable(enabled = offset < 0) { offset++ }.padding(8.dp))
+                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(enabled = offset < 0) { offset++ }.padding(12.dp))
             if (offset != 0) {
                 Text("Today", style = MaterialTheme.typography.bodyLarge, color = ios.blue,
-                    modifier = Modifier.clickable { offset = 0 }.padding(start = 4.dp, top = 6.dp, bottom = 6.dp, end = 4.dp))
+                    modifier = Modifier.heightIn(min = 48.dp).clickable { offset = 0 }.padding(horizontal = 8.dp)
+                        .wrapContentHeight(Alignment.CenterVertically))
             }
         }
 
@@ -122,6 +126,9 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
                     })
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+            if (cells.all { it.status == DayStatus.REST }) {
+                SectionFooter("No shifts scheduled or recorded this week. Tap a day to add one, or set your weekly rota in Settings.")
             }
             InsetGroup(
                 header = "Days",

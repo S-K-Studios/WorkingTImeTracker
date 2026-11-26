@@ -22,14 +22,8 @@ class SettingsStore(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    private val _paySettings = MutableStateFlow(readPaySettings())
-    val paySettings: StateFlow<PaySettings> = _paySettings.asStateFlow()
-
     private val _taxConfigSet = MutableStateFlow(ConfigJson.setFromString(prefs.getString(K_TY_SET, null)))
     val taxConfigSet: StateFlow<TaxConfigSet> = _taxConfigSet.asStateFlow()
-
-    private val _schedule = MutableStateFlow(readSchedule())
-    val schedule: StateFlow<WeeklySchedule> = _schedule.asStateFlow()
 
     private val _reminders = MutableStateFlow(readReminders())
     val reminders: StateFlow<ReminderSettings> = _reminders.asStateFlow()
@@ -87,11 +81,6 @@ class SettingsStore(context: Context) {
         return if (parts.size == 7) WeeklySchedule(parts) else WeeklySchedule()
     }
 
-    fun updateSchedule(s: WeeklySchedule) {
-        prefs.edit().putString(K_SCHEDULE, s.hours.joinToString(",")).apply()
-        _schedule.value = s
-    }
-
     // --- Pay settings ---
 
     // Store decimals as strings so exact values round-trip (Float storage introduces noise).
@@ -115,22 +104,6 @@ class SettingsStore(context: Context) {
         leaveYearStartDay = prefs.getInt(K_LEAVE_DAY, 1)
     )
 
-    fun updatePaySettings(s: PaySettings) {
-        prefs.edit()
-            .putString(K_RATE, s.hourlyRate.toString())
-            .putString(K_FREQ, s.payFrequency.name)
-            .putString(K_CODE, s.taxCode)
-            .putString(K_PEN_SCHEME, s.pensionScheme.name)
-            .putString(K_PEN_PCT, s.pensionPercent.toString())
-            .putString(K_OT, s.overtimeMultiplier.toString())
-            .putLong(K_WORK_START, s.workStartEpochDay)
-            .putString(K_LEAVE_DAYS, s.leaveEntitlementDays.toString())
-            .putInt(K_LEAVE_MONTH, s.leaveYearStartMonth)
-            .putInt(K_LEAVE_DAY, s.leaveYearStartDay)
-            .apply()
-        _paySettings.value = s
-    }
-
     // --- Tax-year rate configs (multiple years, editable so they never go stale) ---
 
     private fun saveTaxConfigSet(set: TaxConfigSet) {
@@ -147,7 +120,6 @@ class SettingsStore(context: Context) {
 
     private companion object {
         const val K_RATE = "hourly_rate"
-        const val K_FREQ = "pay_frequency"
         const val K_CODE = "tax_code"
         const val K_PEN_SCHEME = "pension_scheme"
         const val K_PEN_PCT = "pension_percent"

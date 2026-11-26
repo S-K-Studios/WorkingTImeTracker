@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.data.DayRecord
 import com.worktracker.data.RecordType
+import com.worktracker.domain.DayInputRules
 import com.worktracker.util.Format
 
 private val TYPE_ORDER = listOf(
@@ -33,6 +34,7 @@ private fun typeLabel(t: RecordType) = when (t) {
 fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
     val rota by vm.currentRota.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
+    val taxConfigSet by vm.taxConfigSet.collectAsStateWithLifecycle()
     val expected = rota.expectedFor(epochDay)
 
     var loaded by remember { mutableStateOf(false) }
@@ -101,19 +103,23 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
         InsetGroup(rows = fieldRows)
 
         if (type == RecordType.SICK) {
-            SectionFooter("Sick pay is estimated as Statutory Sick Pay (${vm.taxConfigSet.value.forEpochDay(epochDay).taxYearLabel}), spread across your working days.")
+            SectionFooter("Sick pay is estimated as Statutory Sick Pay (${taxConfigSet.forEpochDay(epochDay).taxYearLabel}), spread across your working days.")
         }
+
+        val parsedHours = if (type == RecordType.SICK) expected else DayInputRules.parseHours(hoursText)
+        if (parsedHours == null) SectionFooter("Enter hours as a number, e.g. 7.5")
+        else if (type != RecordType.SICK && DayInputRules.exceedsMaxHours(hoursText)) SectionFooter("Hours are capped at 24 per day.")
 
         Spacer(Modifier.height(20.dp))
         ContentPadding {
-            PrimaryButton("Save", onClick = {
-                val hours = if (type == RecordType.SICK) expected else hoursText.toDoubleOrNull() ?: 0.0
+            PrimaryButton("Save", enabled = parsedHours != null, onClick = {
+                val hours = parsedHours ?: return@PrimaryButton
                 vm.upsert(
                     DayRecord(
                         jobId = currentJobId, epochDay = epochDay, type = type.name, hours = hours, confirmed = true,
                         note = note.trim(),
-                        rateOverride = if (type == RecordType.WORKED) rateText.toDoubleOrNull() else null,
-                        breakMinutes = if (type == RecordType.WORKED) (breakText.toIntOrNull() ?: 0) else 0
+                        rateOverride = if (type == RecordType.WORKED) DayInputRules.parseRate(rateText) else null,
+                        breakMinutes = if (type == RecordType.WORKED) DayInputRules.parseBreakMinutes(breakText, hours) else 0
                     )
                 )
                 onDone()

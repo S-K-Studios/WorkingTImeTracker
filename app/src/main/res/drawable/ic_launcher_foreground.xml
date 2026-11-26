@@ -4,38 +4,33 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Clock ring (donut: the hole shows the green background through it) -->
+    <!-- Dial track -->
     <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,38 m-17,0 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0 Z
-                          M54,38 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z" />
+        android:strokeColor="#3A5566"
+        android:strokeWidth="6"
+        android:pathData="M54,30 a24,24 0 1,1 0,48 a24,24 0 1,1 0,-48" />
 
-    <!-- Clock hands + centre dot -->
+    <!-- Progress arc: 270 degrees, clockwise from 12 o'clock -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
+        android:strokeColor="#3DD6A5"
+        android:strokeWidth="6"
         android:strokeLineCap="round"
-        android:pathData="M54,38 L54,30 M54,38 L61,42" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,38 m-2.4,0 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z" />
+        android:pathData="M54,30 A24,24 0 1,1 30,54" />
 
-    <!-- WTT wordmark -->
+    <!-- Quarter ticks -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="6"
+        android:strokeColor="#EAF1F4"
+        android:strokeWidth="2.5"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M23,64 L28,84 L34,72 L40,84 L45,64" />
+        android:pathData="M54,21 L54,24 M54,84 L54,87 M21,54 L24,54 M84,54 L87,54" />
+
+    <!-- Hands + hub -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="6"
+        android:strokeColor="#EAF1F4"
+        android:strokeWidth="4"
         android:strokeLineCap="round"
-        android:pathData="M49,64 L65,64 M57,64 L57,84" />
+        android:pathData="M54,54 L54,40 M54,54 L63,60" />
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:pathData="M68,64 L84,64 M76,64 L76,84" />
+        android:fillColor="#3DD6A5"
+        android:pathData="M54,50.5 a3.5,3.5 0 1,1 0,7 a3.5,3.5 0 1,1 0,-7 Z" />
 </vector>

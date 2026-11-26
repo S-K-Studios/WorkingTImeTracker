@@ -42,7 +42,8 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
 
         if (combined) {
             val summary = remember(allRecords, jobs, config, configSet) { SummaryEngine.combinedWeek(week, allRecords, jobs, config, configSet) }
-            SummarySection(header = "All jobs · $range", footer = "Combined across ${jobs.size} jobs. Estimates only.", s = summary)
+            PeriodSummaryCard(header = "All jobs · $range", s = summary)
+            SummarySection(header = "Breakdown", footer = "Combined across ${jobs.size} jobs. Estimates only.", s = summary)
             val ytd = remember(allRecords, jobs, configSet) { SummaryEngine.taxYearToDateCombined(today, allRecords, jobs, configSet) }
             TaxYearCard(ytd, configSet.forEpochDay(today).taxYearLabel)
             return@IosScreen
@@ -59,7 +60,21 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         val leave = remember(records, settings, today) { LeaveEngine.summarise(records, settings, today) }
         val pendingDays = cells.filter { it.status == DayStatus.WORKED_PENDING && it.expectedHours > 0.0 }
 
-        SummarySection(header = range, footer = "Tax, NI, holiday & sick pay are estimates (${config.taxYearLabel} rates), not a payslip.", s = summary)
+        val todayCell = cells.firstOrNull { it.epochDay == today }
+        if (todayCell != null) {
+            TodayHeroCard(
+                cell = todayCell,
+                rate = SummaryEngine.rateFor(todayCell.record, settings),
+                netRatio = if (summary.gross > 0.0) summary.takeHome / summary.gross else null,
+                onPrimary = {
+                    vm.upsert(DayRecord(currentJobId, today, RecordType.WORKED.name, todayCell.expectedHours, confirmed = true))
+                },
+                onEdit = { onEdit(today) }
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+        PeriodSummaryCard(header = range, s = summary)
+        SummarySection(header = "Breakdown", footer = "Tax, NI, holiday & sick pay are estimates (${config.taxYearLabel} rates), not a payslip.", s = summary)
         val ytd = remember(records, rota, settings, configSet) {
             SummaryEngine.taxYearToDate(today, records, rota, settings, configSet)
         }

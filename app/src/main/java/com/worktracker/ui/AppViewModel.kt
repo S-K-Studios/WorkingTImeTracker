@@ -144,8 +144,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // --- Global settings ---
-    fun updateTaxConfig(c: TaxYearConfig) = repo.settings.updateTaxConfig(c)
-    fun resetTaxConfig() = repo.settings.resetTaxConfigToDefaults()
+    fun updateTaxConfig(c: TaxYearConfig) {
+        repo.settings.updateTaxConfig(c)
+        viewModelScope.launch { refreshWidget() }
+    }
+    fun resetTaxConfig() {
+        repo.settings.resetTaxConfigToDefaults()
+        viewModelScope.launch { refreshWidget() }
+    }
     fun updateReminders(r: ReminderSettings) {
         repo.settings.updateReminders(r)
         ReminderScheduler.apply(getApplication(), r)

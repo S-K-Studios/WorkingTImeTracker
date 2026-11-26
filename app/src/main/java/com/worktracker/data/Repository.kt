@@ -3,11 +3,13 @@ package com.worktracker.data
 import android.content.Context
 import com.worktracker.notify.ReminderSettings
 import com.worktracker.pay.TaxYearConfig
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Single access point for jobs, day records and global settings. All local, no network. */
 class Repository private constructor(
+    private val db: AppDatabase,
     private val jobDao: JobDao,
     private val dao: DayRecordDao,
     val settings: SettingsStore
@@ -36,8 +38,10 @@ class Repository private constructor(
 
     suspend fun deleteJob(id: Long) {
         val job = jobDao.getById(id) ?: return
-        dao.deleteForJob(id)
-        jobDao.delete(job)
+        db.withTransaction {
+            dao.deleteForJob(id)
+            jobDao.delete(job)
+        }
         if (settings.currentJobId.value == id) {
             settings.setCurrentJobId(jobDao.getAllOnce().firstOrNull()?.id ?: 0L)
         }
@@ -45,8 +49,10 @@ class Repository private constructor(
 
     /** Re-insert a just-deleted job together with its records — backs "Undo" on delete job. */
     suspend fun restoreJob(job: Job, records: List<DayRecord>) {
-        jobDao.insert(job)
-        if (records.isNotEmpty()) dao.insertAll(records)
+        db.withTransaction {
+            jobDao.insert(job)
+            if (records.isNotEmpty()) dao.insertAll(records)
+        }
     }
 
     fun setCurrentJob(id: Long) = settings.setCurrentJobId(id)
@@ -62,11 +68,13 @@ class Repository private constructor(
 
     /** Wipe everything and start again with a single fresh job. */
     suspend fun clearAllData() {
-        dao.clear()
-        jobDao.clear()
+        val id = db.withTransaction {
+            dao.clear()
+            jobDao.clear()
+            jobDao.insert(Job(name = "Job 1", position = 0))
+        }
         settings.resetTaxConfigToDefaults()
         settings.updateReminders(ReminderSettings())
-        val id = jobDao.insert(Job(name = "Job 1", position = 0))
         settings.setCurrentJobId(id)
     }
 
@@ -83,10 +91,12 @@ class Repository private constructor(
     suspend fun restore(snapshot: BackupManager.Snapshot) {
         settings.updateTaxConfigSet(snapshot.configSet)
         settings.updateReminders(snapshot.reminders)
-        dao.clear()
-        jobDao.clear()
-        jobDao.insertAll(snapshot.jobs)
-        dao.insertAll(snapshot.records)
+        db.withTransaction {
+            dao.clear()
+            jobDao.clear()
+            jobDao.insertAll(snapshot.jobs)
+            dao.insertAll(snapshot.records)
+        }
         settings.setCurrentJobId(snapshot.jobs.firstOrNull()?.id ?: 0L)
     }
 
@@ -97,7 +107,7 @@ class Repository private constructor(
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: run {
                     val db = AppDatabase.get(context)
-                    Repository(db.jobDao(), db.dayRecordDao(), SettingsStore(context)).also { INSTANCE = it }
+                    Repository(db, db.jobDao(), db.dayRecordDao(), SettingsStore(context)).also { INSTANCE = it }
                 }
             }
     }

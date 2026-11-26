@@ -144,8 +144,9 @@ fun ValueRow(label: String, value: String, valueColor: Color? = null, bold: Bool
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ios.label,
-            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
-        Spacer(Modifier.weight(1f).width(8.dp))
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
         Text(value, style = MaterialTheme.typography.bodyLarge,
             color = valueColor ?: ios.secondaryLabel,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
@@ -209,10 +210,10 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         Switch(
             checked = checked, onCheckedChange = onChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = ios.onAccent,
                 checkedTrackColor = ios.green,
                 checkedBorderColor = ios.green,
-                uncheckedThumbColor = Color.White,
+                uncheckedThumbColor = ios.secondaryLabel,
                 uncheckedTrackColor = ios.field,
                 uncheckedBorderColor = ios.separator
             )
@@ -259,7 +260,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) Color.White else ios.tertiaryLabel)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) ios.onAccent else ios.tertiaryLabel)
     }
 }
 
@@ -277,7 +278,7 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) Color.White else ios.tertiaryLabel)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) ios.onAccent else ios.tertiaryLabel)
     }
 }
 

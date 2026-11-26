@@ -180,7 +180,10 @@ object SummaryEngine {
         // (paid but not worked, e.g. an office job that's simply closed that day).
         val autoBankHolidays: Set<Long> = settings.bankHolidayNation?.let { nation ->
             val firstDay = cells.firstOrNull()?.epochDay ?: return@let emptySet()
-            BankHolidays.forTaxYear(TaxConfigSet.ukTaxYearStart(firstDay), nation).map { it.toEpochDay() }.toSet()
+            val lastDay = cells.last().epochDay
+            // A week can straddle 6 April, so look up both tax years it touches.
+            (TaxConfigSet.ukTaxYearStart(firstDay)..TaxConfigSet.ukTaxYearStart(lastDay))
+                .flatMap { BankHolidays.forTaxYear(it, nation) }.map { it.toEpochDay() }.toSet()
         } ?: emptySet()
         val hoursGross = cells.sumOf { c ->
             val rate = rateFor(c.record, settings)
@@ -204,7 +207,7 @@ object SummaryEngine {
                 else -> 0.0
             }
         }
-        val sickDays = cells.count { it.status == DayStatus.SICK }
+        val sickDays = cells.count { it.status == DayStatus.SICK && it.expectedHours > 0.0 }
         return hoursGross + sspForWeek(sickDays, schedule, settings, config)
     }
 
@@ -261,7 +264,7 @@ object SummaryEngine {
         val sickDays = cells.count { it.status == DayStatus.SICK }
         val pending = cells.filter { it.status == DayStatus.WORKED_PENDING }.sumOf { it.hours }
 
-        val ssp = sspForWeek(sickDays, schedule, settings, config)
+        val ssp = sspForWeek(cells.count { it.status == DayStatus.SICK && it.expectedHours > 0.0 }, schedule, settings, config)
         // SSP is part of gross. Per gov.uk auto-enrolment qualifying earnings (Pensions Act 2008),
         // statutory sick pay is included in the pension base, so pension is taken on gross incl. SSP.
         val gross = grossForWeek(cells, schedule, settings, config)
