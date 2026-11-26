@@ -13,6 +13,10 @@ val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
 }
 
+// Single source of truth for the version; the APK is named WorkingTimeTracker-<version>-release.apk.
+val appVersionName = "1.5.0.0.0"
+base { archivesName.set("WorkingTimeTracker-$appVersionName") }
+
 android {
     namespace = "com.worktracker"
     compileSdk = 36
@@ -23,7 +27,7 @@ android {
         targetSdk = 36
         // versionName = MAJOR.MINOR.PATCH.BUILD.ISSUE (ISSUE 0 = planned release); see CHANGELOG.md.
         versionCode = 7
-        versionName = "1.5.0.0.0"
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -91,4 +95,12 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.ui.tooling)
+}
+
+// ./gradlew exportReleaseApk -> releaseWorkingTimeTracker-<version>.apk (clean five-part name).
+tasks.register<Copy>("exportReleaseApk") {
+    dependsOn("assembleRelease")
+    from(layout.buildDirectory.file("outputs/apk/release/WorkingTimeTracker-$appVersionName-release.apk"))
+    into(rootProject.layout.projectDirectory.dir("release"))
+    rename { "WorkingTimeTracker-$appVersionName.apk" }
 }

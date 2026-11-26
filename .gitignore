@@ -19,3 +19,4 @@ build/
 *.keystore
 keystore.properties
 *.apk
+/release/
