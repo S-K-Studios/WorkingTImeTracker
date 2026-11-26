@@ -15,13 +15,12 @@ object NotificationHelper {
     const val CHANNEL_ID = "reminders"
 
     fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "Reminders", NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Reminders to confirm hours and check leave" }
-            val mgr = context.getSystemService(NotificationManager::class.java)
-            mgr.createNotificationChannel(channel)
-        }
+        // minSdk is 26 (Android O), so notification channels always exist.
+        val channel = NotificationChannel(
+            CHANNEL_ID, "Reminders", NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Reminders to confirm hours and check leave" }
+        val mgr = context.getSystemService(NotificationManager::class.java)
+        mgr.createNotificationChannel(channel)
     }
 
     fun notify(context: Context, id: Int, title: String, text: String) {
