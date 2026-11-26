@@ -72,6 +72,11 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
                 "stays on this device. Tax, NI and absence figures are estimates based on the editable " +
                 "rate tables (${configSet.forToday().taxYearLabel} and later)."
         )
+        val ctx = LocalContext.current
+        val version = remember {
+            runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+        }
+        SectionFooter("Work Time Tracker v$version · SK Studios (Personal Use Only)")
     }
 }
 
