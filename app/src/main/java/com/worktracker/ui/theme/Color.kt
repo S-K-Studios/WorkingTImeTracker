@@ -21,6 +21,8 @@ data class IosPalette(
     val secondaryLabel: Color,
     val tertiaryLabel: Color,
     val separator: Color,
+    /** Section-container border: >= 3:1 against both the page and the card fill. */
+    val outline: Color,
     val onAccent: Color
 )
 
@@ -37,6 +39,7 @@ internal val LightIos = IosPalette(
     secondaryLabel = Color(0xFF4A5B67),
     tertiaryLabel = Color(0xFF5F6E79),
     separator = Color(0xFFDCE3E8),
+    outline = Color(0xFF7C8C98),
     onAccent = Color(0xFFFFFFFF)
 )
 
@@ -53,5 +56,6 @@ internal val DarkIos = IosPalette(
     secondaryLabel = Color(0xFFA9B8C1),
     tertiaryLabel = Color(0xFF8394A0),
     separator = Color(0xFF273640),
+    outline = Color(0xFF5F7482),
     onAccent = Color(0xFF06231B)
 )

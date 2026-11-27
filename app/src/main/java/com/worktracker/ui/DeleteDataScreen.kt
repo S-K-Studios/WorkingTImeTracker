@@ -12,11 +12,14 @@ import androidx.compose.ui.unit.dp
 
 private const val CONFIRM_PHRASE = "Delete Data"
 
+/** Case-insensitive: the section header shows the phrase in capitals, so people type it that way. */
+internal fun confirmationMatches(input: String) = input.trim().equals(CONFIRM_PHRASE, ignoreCase = true)
+
 @Composable
 fun DeleteDataScreen(vm: AppViewModel, onDone: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    val matches = text.trim() == CONFIRM_PHRASE
+    val matches = confirmationMatches(text)
 
     IosScreen(title = "Delete all data") {
         SectionFooter(

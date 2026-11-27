@@ -201,12 +201,15 @@ fun GuidanceScreen(vm: AppViewModel) {
 @Composable
 private fun GuideTopic(title: String, intro: String, content: @Composable () -> Unit) {
     var expanded by rememberSaveable(title) { mutableStateOf(false) }
-    CollapsibleHeader(title, expanded) { expanded = !expanded }
-    if (!expanded) return
-    GuideParagraph(intro)
-    Spacer(Modifier.height(6.dp))
-    content()
-    Spacer(Modifier.height(4.dp))
+    SectionBox {
+        CollapsibleHeader(title, expanded) { expanded = !expanded }
+        if (expanded) {
+            GuideParagraph(intro)
+            Spacer(Modifier.height(6.dp))
+            content()
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }
 
 @Composable

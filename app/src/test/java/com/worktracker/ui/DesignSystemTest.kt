@@ -74,4 +74,12 @@ class DesignSystemTest {
         val h = Haptics(RecordingFeedback(fail = true))
         h.tick(); h.confirm(); h.warn()
     }
+
+    @Test
+    fun sectionOutlineIsClearlyVisibleAgainstPageAndCardInBothThemes() {
+        for (p in listOf(LightIos, DarkIos)) {
+            assertTrue("outline on page", contrast(p.outline, p.groupedBackground) >= 3.0)
+            assertTrue("outline on card", contrast(p.outline, p.card) >= 3.0)
+        }
+    }
 }

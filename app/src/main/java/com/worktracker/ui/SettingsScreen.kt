@@ -58,15 +58,15 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         JobsSection(vm)
         SectionHeader("$currentName · settings")
         StartDateSection(settings, vm::updateCurrentJobSettings)
-        ScheduleSection(currentJobObj, vm::updateCurrentJobRota)
-        PaySection(settings, vm::updateCurrentJobSettings, configSet.forToday())
-        PayslipSettingsSection(vm)
-        AllowanceSettingsSection(vm)
-        LeaveSettingsSection(settings, vm::updateCurrentJobSettings)
-        RemindersSection(vm)
-        SecuritySection(vm)
-        RateTablesSection(configSet, vm::updateTaxConfig, vm::resetTaxConfig)
-        BackupSection(vm)
+        SectionBox { ScheduleSection(currentJobObj, vm::updateCurrentJobRota) }
+        SectionBox { PaySection(settings, vm::updateCurrentJobSettings, configSet.forToday()) }
+        SectionBox { PayslipSettingsSection(vm) }
+        SectionBox { AllowanceSettingsSection(vm) }
+        SectionBox { LeaveSettingsSection(settings, vm::updateCurrentJobSettings) }
+        SectionBox { RemindersSection(vm) }
+        SectionBox { SecuritySection(vm) }
+        SectionBox { RateTablesSection(configSet, vm::updateTaxConfig, vm::resetTaxConfig) }
+        SectionBox { BackupSection(vm) }
         DiagnosticsSection()
         Spacer(Modifier.height(20.dp))
         ContentPadding { PlainButton("Delete all data", onClick = onDeleteAllData, destructive = true) }

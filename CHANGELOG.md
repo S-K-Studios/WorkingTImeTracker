@@ -3,6 +3,19 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
+## 1.9.1.0.0 — 2026-11-27 — Complete Delete All Data, outlined sections (versionCode 12)
+
+### Fixed
+- Delete All Data now also removes the local crash log and its "unseen crash" flag, the whole cache dir (not just `exports/`), external cache, `files/datastore`, and dismisses shown notifications; cancels all WorkManager work (not just the daily reminder). The onboarding flag (settings) is cleared last so the welcome screen appears only after everything else is clean.
+
+- The Delete all data confirmation box was case-sensitive ("Delete Data") while the header showed the phrase in capitals, so typing what was shown left the button disabled. The match is now case-insensitive.
+
+### Changed
+- Settings sections (Weekly schedule, Pay, Pay cycle, Allowances, Leave, Reminders, Security, Rate tables, Backup) and Guide topics sit in a `SectionBox`: 1.5dp outline (new `outline` colour, >= 3:1 vs page and card in Light and Dark), subtle fill, larger title.
+
+### Tests
+- `DataWipeTest`: full-wipe leaves no prefs keys, files, diagnostics or notifications; settings step runs last. `DesignSystemTest`: outline contrast.
+
 ## 1.9.0.0.0 — 2026-11-27 — UK bank holidays, optional take-home, Home quick-log (versionCode 11)
 
 ### Added

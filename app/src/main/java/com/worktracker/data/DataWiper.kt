@@ -14,7 +14,13 @@ class DataWiper(
     private val clearSettings: () -> Unit,
     private val cancelReminders: () -> Unit,
     private val clearExportFiles: () -> Unit,
-    private val refreshWidget: suspend () -> Unit
+    private val refreshWidget: suspend () -> Unit,
+    /** Local crash/diagnostic log and its "unseen crash" flag. */
+    private val clearDiagnostics: () -> Unit = {},
+    /** Any other cached or derived file (cache dir, widget/DataStore state). */
+    private val clearOtherFiles: () -> Unit = {},
+    /** Dismiss reminder notifications still showing in the shade. */
+    private val dismissNotifications: () -> Unit = {}
 ) {
     data class Result(val failedSteps: List<String>) {
         val success: Boolean get() = failedSteps.isEmpty()
@@ -26,10 +32,14 @@ class DataWiper(
             try { block() } catch (t: Throwable) { failed += name; onError(name, t) }
         }
         step("reminders") { cancelReminders() }
+        step("notifications") { dismissNotifications() }
         step("database") { clearDatabase() }
         step("export files") { clearExportFiles() }
-        step("settings") { clearSettings() }
+        step("cached files") { clearOtherFiles() }
+        step("diagnostics") { clearDiagnostics() }
         step("widget") { refreshWidget() }
+        // Last: this flips the onboarding flag, which routes the UI back to the welcome screen.
+        step("settings") { clearSettings() }
         return Result(failed)
     }
 

@@ -18,3 +18,6 @@ One or two lines per resolved bug: root cause + fix.
 - Another Claude session (Simran Time App) drives the same single Pixel_6a AVD: it relaunches its app, and a plain `emu kill` ends both sessions' emulator. Start with `-read-only` and check `dumpsys window | grep mCurrentFocus` before tapping; taps may otherwise land in the other app.
 - `perl -pi` replacement strings interpolate `@Composable` as an empty array (`buildList< () -> Unit>`); use the Edit tool or escape `\@`.
 - Fixed cut-off dates must be measured from the NOMINAL monthly payday, not the bank-holiday-shifted one, or a payday shifted earlier than the cut-off day flips pay periods (see `PayPeriods.monthlyCutOff`).
+
+- `rtk ./gradlew ... | tail` buffers all output until Gradle exits, so a slow lint looks hung; run `./gradlew ... --console=plain > log` in the background instead. A stopped shell does not stop its Gradle daemon, and the next run waits on it.
+- Delete All Data must clear: DB (2 tables), prefs ("settings"), all WorkManager work, notifications, cacheDir + externalCacheDir, filesDir/diagnostics, filesDir/datastore; settings (onboarding flag) last. Any new storage location must be added to `Repository.wiper` and `DataWipeTest`.

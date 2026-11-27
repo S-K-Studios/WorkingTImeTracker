@@ -89,7 +89,8 @@ class DataWipeTest {
         )
         val r = w.wipe()
         assertTrue(r.success)
-        assertEquals(listOf("reminders", "db", "files", "settings", "widget"), order)
+        assertEquals(listOf("reminders", "db", "files", "settings"), order.filter { it != "widget" })
+        assertEquals("settings (onboarding flag) must run last", "settings", order.last())
     }
 
     @Test
@@ -105,7 +106,8 @@ class DataWipeTest {
         assertFalse(r.success)
         assertEquals(listOf("database"), r.failedSteps)
         assertEquals(listOf("database"), errors)
-        assertEquals(listOf("reminders", "files", "settings", "widget"), ran) // settings still wiped
+        assertEquals(setOf("reminders", "files", "settings", "widget"), ran.toSet()) // settings still wiped
+        assertEquals("settings", ran.last())
     }
 
     @Test
@@ -116,5 +118,39 @@ class DataWipeTest {
         DataWiper.deleteContents(dir)
         assertTrue(dir.exists()); assertEquals(0, dir.listFiles()!!.size)
         DataWiper.deleteContents(java.io.File(dir, "missing")) // absent dir is fine
+    }
+
+    @Test
+    fun fullWipeLeavesNoFilesKeysNotificationsOrDiagnostics() = runBlocking {
+        val prefs = FakePrefs()
+        val store = SettingsStore(prefs).apply { setOnboarded(); setCurrentJobId(3L); setAppLockEnabled(true) }
+        prefs.edit().putString("some_future_key", "x").apply()
+        val cache = tmp.newFolder("cache"); val exports = java.io.File(cache, "exports").apply { mkdirs() }
+        java.io.File(exports, "pay.xlsx").writeText("p"); java.io.File(cache, "stray.tmp").writeText("s")
+        val diag = tmp.newFolder("diagnostics")
+        java.io.File(diag, "crash.log").writeText("trace"); java.io.File(diag, "crash_unseen.flag").writeText("1")
+        val datastore = tmp.newFolder("datastore"); java.io.File(datastore, "glance.pb").writeText("w")
+        var dismissed = false; var cancelled = false; var db = false
+        val r = DataWiper(
+            clearDatabase = { db = true }, clearSettings = { store.clearAll() },
+            cancelReminders = { cancelled = true },
+            clearExportFiles = { DataWiper.deleteContents(exports) }, refreshWidget = {},
+            clearDiagnostics = { DataWiper.deleteContents(diag) },
+            clearOtherFiles = { DataWiper.deleteContents(cache); DataWiper.deleteContents(datastore) },
+            dismissNotifications = { dismissed = true }
+        ).wipe()
+        assertTrue(r.success); assertTrue(db && cancelled && dismissed)
+        assertTrue("prefs: ${prefs.map}", prefs.map.isEmpty())
+        assertEquals(0, cache.listFiles()!!.size); assertEquals(0, diag.listFiles()!!.size); assertEquals(0, datastore.listFiles()!!.size)
+        assertFalse(store.onboarded.value); assertEquals(0L, store.currentJobId.value); assertFalse(store.appLockEnabled.value)
+    }
+
+    @Test
+    fun confirmationPhraseAcceptsTheCapitalsShownInTheHeader() {
+        assertTrue(com.worktracker.ui.confirmationMatches("DELETE DATA"))
+        assertTrue(com.worktracker.ui.confirmationMatches("  delete data "))
+        assertTrue(com.worktracker.ui.confirmationMatches("Delete Data"))
+        assertFalse(com.worktracker.ui.confirmationMatches("DELETE"))
+        assertFalse(com.worktracker.ui.confirmationMatches(""))
     }
 }

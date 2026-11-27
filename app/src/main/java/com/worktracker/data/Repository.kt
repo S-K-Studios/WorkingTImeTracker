@@ -79,9 +79,20 @@ class Repository private constructor(
         clearDatabase = { clearAllData() },
         clearSettings = { settings.clearAll() },
         cancelReminders = {
-            androidx.work.WorkManager.getInstance(context.applicationContext).cancelUniqueWork("daily_reminders")
+            val wm = androidx.work.WorkManager.getInstance(context.applicationContext)
+            wm.cancelAllWork(); wm.pruneWork()
         },
         clearExportFiles = { DataWiper.deleteContents(java.io.File(context.applicationContext.cacheDir, "exports")) },
+        clearDiagnostics = { DataWiper.deleteContents(java.io.File(context.applicationContext.filesDir, "diagnostics")) },
+        clearOtherFiles = {
+            val app = context.applicationContext
+            DataWiper.deleteContents(app.cacheDir)
+            app.externalCacheDir?.let { DataWiper.deleteContents(it) }
+            DataWiper.deleteContents(java.io.File(app.filesDir, "datastore"))
+        },
+        dismissNotifications = {
+            androidx.core.app.NotificationManagerCompat.from(context.applicationContext).cancelAll()
+        },
         refreshWidget = refreshWidget
     )
 

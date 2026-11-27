@@ -1,6 +1,6 @@
 # Work Time Tracker — BACKLOG
 
-**Project:** Work Time Tracker · **Version:** 1.9.0.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
+**Project:** Work Time Tracker · **Version:** 1.9.1.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
 
 ## Plan / open work
 - [ ] Weekly / fortnightly / 4-weekly paydays that land on a bank holiday are not shifted (only monthly paydays are).
@@ -14,6 +14,7 @@
 - [ ] Restore-from-backup option on the welcome screen after Delete all data.
 
 ## Done
+- 1.9.1.0.0: complete Delete All Data (diagnostics, caches, notifications, all work) + outlined SectionBox containers.
 - 1.9.0.0.0: offline UK bank-holiday calendar + region (E&W default) + bank-holiday-aware monthly paydays + badge, optional take-home toggle with NI toggle/rate, Log Today's Pattern + +30m/+1h chips, DB v12.
 - 1.9.0.0.0: calm palette, 16dp/48dp/tnum design tokens, haptics, motion (nav, sections, setup steps), empty states, cut-off pill + offline badge, undo snackbar, DesignSystemTest + PayslipCountdownTest.
 - 1.9.0.0.0: Delete all data end to end, welcome + job title/company, weekly/bi-weekly/4-weekly/monthly pay cycles with customizable cut-off, Settings outlines, DB v11.

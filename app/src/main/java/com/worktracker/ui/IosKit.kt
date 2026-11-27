@@ -80,7 +80,27 @@ fun SectionHeader(text: String) {
     )
 }
 
-/** A tappable section header with a disclosure chevron, for collapsible groups. */
+/**
+ * A distinct section container: a clearly visible 1.5dp outline (>= 3:1 against the page in both
+ * themes), a subtle fill that sets it apart from the page, and rounded [CardShape] corners. Wrap a
+ * [CollapsibleHeader] + its body (or any group of rows) in it.
+ */
+@Composable
+fun SectionBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val ios = LocalIos.current
+    Column(
+        modifier
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(ios.field.copy(alpha = 0.45f))
+            .border(1.5.dp, ios.outline, CardShape)
+            .animateContentSize()
+            .padding(bottom = 6.dp)
+    ) { content() }
+}
+
+/** A tappable section title (inside a [SectionBox]) with a disclosure chevron, for collapsible groups. */
 @Composable
 fun CollapsibleHeader(title: String, expanded: Boolean, subtitle: String? = null, onToggle: () -> Unit) {
     val ios = LocalIos.current
@@ -90,18 +110,18 @@ fun CollapsibleHeader(title: String, expanded: Boolean, subtitle: String? = null
     )
     Row(
         Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable { haptics.tick(); onToggle() }
-            .padding(start = 32.dp, end = 18.dp, top = 12.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = ios.secondaryLabel)
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ios.tertiaryLabel,
-            modifier = Modifier.padding(top = 2.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, color = ios.label)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel,
+                modifier = Modifier.padding(top = 2.dp))
         }
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = if (expanded) "Collapse" else "Expand",
-            tint = ios.tertiaryLabel,
+            tint = ios.secondaryLabel,
             modifier = Modifier.rotate(chevron)
         )
     }
