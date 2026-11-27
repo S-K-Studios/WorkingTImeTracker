@@ -100,7 +100,6 @@ private sealed class Dest(
 
 @Composable
 private fun AppRoot() {
-    val nav = rememberNavController()
     val vm: AppViewModel = viewModel()
     val tabs = listOf(Dest.Home, Dest.History, Dest.Guide, Dest.Settings)
 
@@ -109,6 +108,10 @@ private fun AppRoot() {
         com.worktracker.ui.OnboardingScreen(vm, onDone = {})
         return
     }
+
+    // Created only after setup: wiping all data drops this composition path, so a fresh NavController
+    // (back on Home) is used after re-running setup and no stale route such as "delete-data" survives.
+    val nav = rememberNavController()
 
     // App lock: re-locks every time the app is backgrounded, if the user turned it on.
     val appLockEnabled by vm.appLockEnabled.collectAsStateWithLifecycle()

@@ -17,10 +17,25 @@ import kotlinx.coroutines.flow.asStateFlow
  * Persists the user's pay settings and the (editable) tax-year rate config in SharedPreferences.
  * Exposes them as StateFlows so the UI reacts to changes. Fully local, no network.
  */
-class SettingsStore(context: Context) {
+class SettingsStore(private val prefs: SharedPreferences) {
 
-    private val prefs: SharedPreferences =
+    constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    )
+
+    /**
+     * Erase every stored setting — including the onboarding flag, current job, app lock, reminders,
+     * tax rates and the legacy single-job values — and reset all in-memory state to first-run
+     * defaults. The onboarding flag flips last so the UI only routes back to setup once the rest is clean.
+     */
+    fun clearAll() {
+        prefs.edit().clear().commit()
+        _taxConfigSet.value = TaxConfigSet.DEFAULT
+        _reminders.value = ReminderSettings()
+        _currentJobId.value = 0L
+        _appLockEnabled.value = false
+        _onboarded.value = false
+    }
 
     private val _taxConfigSet = MutableStateFlow(ConfigJson.setFromString(safeString(K_TY_SET)))
     val taxConfigSet: StateFlow<TaxConfigSet> = _taxConfigSet.asStateFlow()

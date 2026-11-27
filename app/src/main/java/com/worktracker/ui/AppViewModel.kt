@@ -83,10 +83,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         weeks: List<WeeklySchedule>,
         anchorEpochDay: Long,
         leaveEntitlementDays: Double?,
-        payslipFrequency: com.worktracker.pay.PayFrequency = com.worktracker.pay.PayFrequency.WEEKLY,
-        paydayValue: Int = 0,
-        cutOffValue: Int = 0,
-        allowances: com.worktracker.pay.AllowanceConfig = com.worktracker.pay.AllowanceConfig()
+        payslip: com.worktracker.domain.PayslipConfig = com.worktracker.domain.PayslipConfig(),
+        allowances: com.worktracker.pay.AllowanceConfig = com.worktracker.pay.AllowanceConfig(),
+        jobTitle: String = "",
+        company: String = ""
     ) = viewModelScope.launch {
         try {
             repo.ensureSeeded()
@@ -100,14 +100,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     scheduleCsv3 = weeks.getOrNull(2)?.let(Job.Companion::scheduleToCsv) ?: "",
                     scheduleCsv4 = weeks.getOrNull(3)?.let(Job.Companion::scheduleToCsv) ?: "",
                     rotationWeeks = weeks.size.coerceIn(1, 4),
-                    rotationAnchorEpochDay = anchorEpochDay.coerceAtLeast(0L),
-                    payslipFrequency = payslipFrequency.name,
-                    paydayValue = paydayValue.coerceIn(0, 31),
-                    cutOffValue = cutOffValue.coerceIn(0, 31)
+                    rotationAnchorEpochDay = anchorEpochDay.coerceAtLeast(0L)
                 ).withPayExtras(job.paySettings().copy(
-                    payslipFrequency = payslipFrequency, paydayValue = paydayValue.coerceIn(0, 31),
-                    cutOffValue = cutOffValue.coerceIn(0, 31), allowances = allowances
-                ))
+                    payslipFrequency = payslip.frequency, paydayValue = payslip.paydayValue.coerceIn(0, 31),
+                    cutOffValue = payslip.cutOffValue.coerceIn(0, 31), paydayRule = payslip.paydayRule,
+                    cutOffRule = payslip.cutOffRule, cutOffDaysBefore = payslip.cutOffDaysBefore.coerceIn(0, 60),
+                    cycleAnchorEpochDay = payslip.cycleAnchorEpochDay.coerceAtLeast(0L),
+                    weekendAdjust = payslip.weekendAdjust, allowances = allowances
+                )).withIdentity(jobTitle, company)
                 repo.updateJob(updated)
             }
         } catch (t: Throwable) {
@@ -134,9 +134,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Jobs ---
     fun setCurrentJob(id: Long) { repo.setCurrentJob(id); viewModelScope.launch { refreshWidget() } }
-    fun addJob(name: String) = viewModelScope.launch { repo.setCurrentJob(repo.addJob(name)); refreshWidget() }
-    fun renameJob(id: Long, name: String) = viewModelScope.launch {
-        repo.getJob(id)?.let { repo.updateJob(it.copy(name = name.ifBlank { it.name })) }
+    /** Add a job profile with its own title and company; it becomes the active job. */
+    fun addJob(title: String, company: String) = viewModelScope.launch {
+        val id = repo.addJob(Job.identityLabel(title, company))
+        repo.getJob(id)?.let { repo.updateJob(it.withIdentity(title, company)) }
+        repo.setCurrentJob(id)
+        refreshWidget()
+    }
+    /** Change a job's title and company (its label updates everywhere). */
+    fun updateJobIdentity(id: Long, title: String, company: String) = viewModelScope.launch {
+        repo.getJob(id)?.let { repo.updateJob(it.withIdentity(title, company)) }
         refreshWidget()
     }
     fun deleteJob(id: Long) = viewModelScope.launch { repo.deleteJob(id); refreshWidget() }
@@ -151,7 +158,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val job = currentJob.value ?: return@launch
         repo.updateJob(Job.from(job.id, job.name, job.position, s, job.schedule()).copy(
             scheduleCsv2 = job.scheduleCsv2, scheduleCsv3 = job.scheduleCsv3, scheduleCsv4 = job.scheduleCsv4,
-            rotationWeeks = job.rotationWeeks, rotationAnchorEpochDay = job.rotationAnchorEpochDay
+            rotationWeeks = job.rotationWeeks, rotationAnchorEpochDay = job.rotationAnchorEpochDay,
+            jobTitle = job.jobTitle, company = job.company
         ))
         refreshWidget()
     }
@@ -208,7 +216,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     fun clearCurrentJobRecords() = viewModelScope.launch { repo.clearJobRecords(currentJobId.value); refreshWidget() }
-    fun clearAllData() = viewModelScope.launch { repo.clearAllData(); refreshWidget() }
+    private val _wipeNotice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** One-shot message shown on the welcome screen after "Delete all data". */
+    val wipeNotice: StateFlow<String?> = _wipeNotice
+    fun dismissWipeNotice() { _wipeNotice.value = null }
+
+    /**
+     * Delete everything (database, settings, onboarding state, reminders, export files, widget) and
+     * reset in-memory state. The app then routes back to the welcome/setup experience because the
+     * onboarding flag is cleared. Returns the wiper result so the caller can report failures.
+     */
+    fun deleteAllData() = viewModelScope.launch { wipeAllData() }
+
+    suspend fun wipeAllData(): com.worktracker.data.DataWiper.Result {
+        val result = repo.wiper(getApplication()) { refreshWidget() }.wipe { step, t -> logError(t, "wipe/$step") }
+        _wipeNotice.value = if (result.success) "All data deleted. You're back at the start — nothing from before remains on this device."
+        else "Data deleted, but these steps had a problem: ${result.failedSteps.joinToString()}. See Settings > Diagnostics."
+        return result
+    }
 
     /** A full snapshot of everything the app holds — capture before a destructive action to undo it. */
     suspend fun snapshotAll(): BackupManager.Snapshot = repo.snapshot()

@@ -74,15 +74,18 @@ fun SectionHeader(text: String) {
 
 /** A tappable section header with a disclosure chevron, for collapsible groups. */
 @Composable
-fun CollapsibleHeader(title: String, expanded: Boolean, onToggle: () -> Unit) {
+fun CollapsibleHeader(title: String, expanded: Boolean, subtitle: String? = null, onToggle: () -> Unit) {
     val ios = LocalIos.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onToggle)
             .padding(start = 32.dp, end = 18.dp, top = 18.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = ios.secondaryLabel,
-            modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = ios.secondaryLabel)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ios.tertiaryLabel,
+            modifier = Modifier.padding(top = 2.dp))
+        }
         Icon(
             if (expanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = if (expanded) "Collapse" else "Expand",
@@ -189,10 +192,11 @@ fun NavRow(
 
 /** A row that shows a blue checkmark when [selected]; used for single-choice lists. */
 @Composable
-fun SelectionRow(title: String, selected: Boolean, onClick: () -> Unit) {
+fun SelectionRow(title: String, selected: Boolean, subtitle: String? = null, onClick: () -> Unit) {
     val ios = LocalIos.current
     NavRow(
         title = title,
+        subtitle = subtitle,
         showChevron = false,
         onClick = onClick,
         trailing = { if (selected) Icon(Icons.Filled.Check, null, tint = ios.blue) }
@@ -200,13 +204,16 @@ fun SelectionRow(title: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
     val ios = LocalIos.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = ios.label, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = ios.label)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+        }
         Switch(
             checked = checked, onCheckedChange = onChange,
             colors = SwitchDefaults.colors(

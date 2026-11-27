@@ -1,0 +1,385 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 11,
+    "identityHash": "37e4184fa8678e89169680ccb673963d",
+    "entities": [
+      {
+        "tableName": "day_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`jobId` INTEGER NOT NULL, `epochDay` INTEGER NOT NULL, `type` TEXT NOT NULL, `hours` REAL NOT NULL, `confirmed` INTEGER NOT NULL, `note` TEXT NOT NULL, `rateOverride` REAL, `breakMinutes` INTEGER NOT NULL, `nightShift` INTEGER NOT NULL, `extraPay` REAL NOT NULL, `extraLabel` TEXT NOT NULL, `customAllowances` TEXT NOT NULL, PRIMARY KEY(`jobId`, `epochDay`))",
+        "fields": [
+          {
+            "fieldPath": "jobId",
+            "columnName": "jobId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "epochDay",
+            "columnName": "epochDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hours",
+            "columnName": "hours",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confirmed",
+            "columnName": "confirmed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rateOverride",
+            "columnName": "rateOverride",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "breakMinutes",
+            "columnName": "breakMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightShift",
+            "columnName": "nightShift",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extraPay",
+            "columnName": "extraPay",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extraLabel",
+            "columnName": "extraLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customAllowances",
+            "columnName": "customAllowances",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "jobId",
+            "epochDay"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "jobs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `position` INTEGER NOT NULL, `hourlyRate` REAL NOT NULL, `taxCode` TEXT NOT NULL, `pensionScheme` TEXT NOT NULL, `pensionPercent` REAL NOT NULL, `overtimeMultiplier` REAL NOT NULL, `workStartEpochDay` INTEGER NOT NULL, `leaveEntitlementDays` REAL NOT NULL, `leaveYearStartMonth` INTEGER NOT NULL, `leaveYearStartDay` INTEGER NOT NULL, `scheduleCsv` TEXT NOT NULL, `rotationWeeks` INTEGER NOT NULL, `scheduleCsv2` TEXT NOT NULL, `scheduleCsv3` TEXT NOT NULL, `scheduleCsv4` TEXT NOT NULL, `rotationAnchorEpochDay` INTEGER NOT NULL, `pensionBasis` TEXT NOT NULL, `studentLoanPlan` TEXT NOT NULL, `hasPostgradLoan` INTEGER NOT NULL, `ageBand` TEXT NOT NULL, `weekendMultiplier` REAL NOT NULL, `bankHolidayMultiplier` REAL NOT NULL, `taxBasis` TEXT NOT NULL, `bankHolidayNation` TEXT NOT NULL, `payslipFrequency` TEXT NOT NULL, `paydayValue` INTEGER NOT NULL, `cutOffValue` INTEGER NOT NULL, `sundayEnabled` INTEGER NOT NULL, `sundayMode` TEXT NOT NULL, `sundayRate` REAL NOT NULL, `nightEnabled` INTEGER NOT NULL, `nightMode` TEXT NOT NULL, `nightRate` REAL NOT NULL, `nightStartHour` INTEGER NOT NULL, `nightEndHour` INTEGER NOT NULL, `customAllowances` TEXT NOT NULL, `paydayRule` TEXT NOT NULL, `cutOffRule` TEXT NOT NULL, `cutOffDaysBefore` INTEGER NOT NULL, `cycleAnchorEpochDay` INTEGER NOT NULL, `weekendAdjust` INTEGER NOT NULL, `jobTitle` TEXT NOT NULL, `company` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hourlyRate",
+            "columnName": "hourlyRate",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "taxCode",
+            "columnName": "taxCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pensionScheme",
+            "columnName": "pensionScheme",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pensionPercent",
+            "columnName": "pensionPercent",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "overtimeMultiplier",
+            "columnName": "overtimeMultiplier",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "workStartEpochDay",
+            "columnName": "workStartEpochDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "leaveEntitlementDays",
+            "columnName": "leaveEntitlementDays",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "leaveYearStartMonth",
+            "columnName": "leaveYearStartMonth",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "leaveYearStartDay",
+            "columnName": "leaveYearStartDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduleCsv",
+            "columnName": "scheduleCsv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rotationWeeks",
+            "columnName": "rotationWeeks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduleCsv2",
+            "columnName": "scheduleCsv2",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduleCsv3",
+            "columnName": "scheduleCsv3",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduleCsv4",
+            "columnName": "scheduleCsv4",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rotationAnchorEpochDay",
+            "columnName": "rotationAnchorEpochDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pensionBasis",
+            "columnName": "pensionBasis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studentLoanPlan",
+            "columnName": "studentLoanPlan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasPostgradLoan",
+            "columnName": "hasPostgradLoan",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ageBand",
+            "columnName": "ageBand",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weekendMultiplier",
+            "columnName": "weekendMultiplier",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bankHolidayMultiplier",
+            "columnName": "bankHolidayMultiplier",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "taxBasis",
+            "columnName": "taxBasis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bankHolidayNation",
+            "columnName": "bankHolidayNation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payslipFrequency",
+            "columnName": "payslipFrequency",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paydayValue",
+            "columnName": "paydayValue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cutOffValue",
+            "columnName": "cutOffValue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sundayEnabled",
+            "columnName": "sundayEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sundayMode",
+            "columnName": "sundayMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sundayRate",
+            "columnName": "sundayRate",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightEnabled",
+            "columnName": "nightEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightMode",
+            "columnName": "nightMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightRate",
+            "columnName": "nightRate",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightStartHour",
+            "columnName": "nightStartHour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightEndHour",
+            "columnName": "nightEndHour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customAllowances",
+            "columnName": "customAllowances",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paydayRule",
+            "columnName": "paydayRule",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cutOffRule",
+            "columnName": "cutOffRule",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cutOffDaysBefore",
+            "columnName": "cutOffDaysBefore",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cycleAnchorEpochDay",
+            "columnName": "cycleAnchorEpochDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weekendAdjust",
+            "columnName": "weekendAdjust",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jobTitle",
+            "columnName": "jobTitle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "company",
+            "columnName": "company",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '37e4184fa8678e89169680ccb673963d')"
+    ]
+  }
+}

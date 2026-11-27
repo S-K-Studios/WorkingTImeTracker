@@ -48,6 +48,9 @@ object BackupManager {
                     put("nightEnabled", j.nightEnabled); put("nightMode", j.nightMode); put("nightRate", j.nightRate)
                     put("nightStartHour", j.nightStartHour); put("nightEndHour", j.nightEndHour)
                     put("customAllowances", j.customAllowances)
+                    put("paydayRule", j.paydayRule); put("cutOffRule", j.cutOffRule); put("cutOffDaysBefore", j.cutOffDaysBefore)
+                    put("cycleAnchorEpochDay", j.cycleAnchorEpochDay); put("weekendAdjust", j.weekendAdjust)
+                    put("jobTitle", j.jobTitle); put("company", j.company)
                 })
             }
         })
@@ -122,7 +125,14 @@ object BackupManager {
                     nightRate = o.optDouble("nightRate", d.nightRate).let { if (it.isNaN() || it < 0) 0.0 else it },
                     nightStartHour = o.optInt("nightStartHour", d.nightStartHour).coerceIn(0, 23),
                     nightEndHour = o.optInt("nightEndHour", d.nightEndHour).coerceIn(0, 23),
-                    customAllowances = o.optString("customAllowances", d.customAllowances)
+                    customAllowances = o.optString("customAllowances", d.customAllowances),
+                    paydayRule = o.optString("paydayRule", d.paydayRule),
+                    cutOffRule = o.optString("cutOffRule", d.cutOffRule),
+                    cutOffDaysBefore = o.optInt("cutOffDaysBefore", d.cutOffDaysBefore).coerceIn(0, 60),
+                    cycleAnchorEpochDay = o.optLong("cycleAnchorEpochDay", d.cycleAnchorEpochDay).coerceAtLeast(0L),
+                    weekendAdjust = o.optBoolean("weekendAdjust", d.weekendAdjust),
+                    jobTitle = o.optString("jobTitle", d.jobTitle),
+                    company = o.optString("company", d.company)
                 ))
             }
         }

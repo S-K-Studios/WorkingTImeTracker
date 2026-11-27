@@ -27,7 +27,7 @@ fun PayslipSettingsSection(vm: AppViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var offset by rememberSaveable { mutableStateOf(0) }
 
-    CollapsibleHeader("Payday & payslip period", expanded) { expanded = !expanded }
+    CollapsibleHeader("Pay cycle & cut-off", expanded, subtitle = SettingsOutlines.payslip(settings)) { expanded = !expanded }
     if (!expanded) return
 
     val cfg = settings.payslipConfig()
@@ -35,7 +35,11 @@ fun PayslipSettingsSection(vm: AppViewModel) {
     ContentPadding {
         PayslipFields(cfg) { n ->
             offset = 0
-            vm.updateCurrentJobSettings(settings.copy(payslipFrequency = n.frequency, paydayValue = n.paydayValue, cutOffValue = n.cutOffValue))
+            vm.updateCurrentJobSettings(settings.copy(
+                payslipFrequency = n.frequency, paydayValue = n.paydayValue, cutOffValue = n.cutOffValue,
+                paydayRule = n.paydayRule, cutOffRule = n.cutOffRule, cutOffDaysBefore = n.cutOffDaysBefore,
+                cycleAnchorEpochDay = n.cycleAnchorEpochDay, weekendAdjust = n.weekendAdjust
+            ))
         }
     }
     Spacer(Modifier.height(8.dp))
@@ -76,7 +80,7 @@ fun PayslipSettingsSection(vm: AppViewModel) {
 fun AllowanceSettingsSection(vm: AppViewModel) {
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Extra pay & allowances", expanded) { expanded = !expanded }
+    CollapsibleHeader("Extra pay & allowances", expanded, subtitle = SettingsOutlines.allowances(settings)) { expanded = !expanded }
     if (!expanded) return
     Spacer(Modifier.height(4.dp))
     AllowanceEditor(settings.allowances) { vm.updateCurrentJobSettings(settings.copy(allowances = it)) }

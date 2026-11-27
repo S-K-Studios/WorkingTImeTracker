@@ -104,59 +104,6 @@ fun WeekdayChips(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-/**
- * Pay frequency + payday + payroll cut-off. All values optional (0 = default) so setup stays quick.
- */
-@Composable
-fun PayslipFields(
-    cfg: PayslipConfig,
-    onChange: (PayslipConfig) -> Unit
-) {
-    val ios = LocalIos.current
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SegmentedControl(
-            listOf("Weekly", "Monthly"),
-            if (cfg.frequency == PayFrequency.WEEKLY) 0 else 1,
-            Modifier.fillMaxWidth()
-        ) { i ->
-            val f = if (i == 0) PayFrequency.WEEKLY else PayFrequency.MONTHLY
-            // Switching frequency resets to that frequency's sensible defaults.
-            if (f != cfg.frequency) onChange(PayslipConfig(f, 0, 0))
-        }
-        if (cfg.frequency == PayFrequency.WEEKLY) {
-            Text("Payroll cut-off day", style = MaterialTheme.typography.labelLarge, color = ios.secondaryLabel)
-            WeekdayChips(cfg.cutOff) { onChange(cfg.copy(cutOffValue = it)) }
-            Text("Payday", style = MaterialTheme.typography.labelLarge, color = ios.secondaryLabel)
-            WeekdayChips(cfg.payday) { onChange(cfg.copy(paydayValue = it)) }
-        } else {
-            InsetGroup(rows = listOf(
-                {
-                    FieldRow("Payroll cut-off (day of month, 31 = month end)", cfg.cutOff.toString(), {
-                        onChange(cfg.copy(cutOffValue = it.filter(Char::isDigit).take(2).toIntOrNull()?.coerceIn(1, 31) ?: 0))
-                    }, KeyboardType.Number)
-                },
-                {
-                    FieldRow("Payday (day of month)", cfg.payday.toString(), {
-                        onChange(cfg.copy(paydayValue = it.filter(Char::isDigit).take(2).toIntOrNull()?.coerceIn(1, 31) ?: 0))
-                    }, KeyboardType.Number)
-                }
-            ))
-        }
-        PayslipPreviewLine(cfg)
-    }
-}
-
-/** "Current payslip period: … · paid …" for a config, clamped safely for any month length. */
-@Composable
-fun PayslipPreviewLine(cfg: PayslipConfig) {
-    val ios = LocalIos.current
-    val p = PayPeriods.periodContaining(Dates.today(), cfg)
-    Text(
-        "Current payslip period: ${Format.shortDay(p.start)} – ${Format.shortDay(p.endInclusive)} (${p.days} days), paid ${Format.day(p.payDate)}",
-        style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel
-    )
-}
-
 @Composable
 private fun ModeAndRate(mode: AllowanceMode, rate: Double, onMode: (AllowanceMode) -> Unit, onRate: (Double) -> Unit, label: String) {
     val modes = AllowanceMode.entries
@@ -237,4 +184,14 @@ private fun rateText(r: AllowanceRule) = when (r.mode) {
     AllowanceMode.PERCENT -> "${Format.plain(r.rate)}%"
     AllowanceMode.PER_HOUR -> "£${Format.plain(r.rate)}/hr"
     AllowanceMode.PER_SHIFT -> "£${Format.plain(r.rate)}/shift"
+}
+
+/** Label above a (possibly long, wrapping) value — for summaries such as the pay cycle or allowances. */
+@Composable
+fun StackedRow(label: String, value: String) {
+    val ios = LocalIos.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = ios.label)
+    }
 }

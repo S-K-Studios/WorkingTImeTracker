@@ -3,6 +3,29 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
+## 1.7.0.0.0 — 2026-11-27 — Delete-all fix, jobs, UK pay cycles, Settings outlines (versionCode 9)
+
+### Fixed
+- **Delete all data** did not return to setup and left data behind: the onboarding flag was never cleared, legacy
+  settings, app lock and scheduled reminders survived, and exported CSV/Excel files stayed in cache. It now wipes the
+  database, every setting, reminders, export files and the widget (each step isolated so one failure can't leave the
+  rest behind), clears in-memory state, and routes to the welcome screen with an "All data deleted" notice.
+  The wipe runs in the ViewModel scope and a fresh NavController is used afterwards, so no stale route survives.
+
+### Added
+- Congratulatory welcome with a quick-steps outline; **Job title** and **Company** captured separately (setup and
+  Settings), combined into the job label shown on Home, the job switcher and Settings. Jobs stay fully separate.
+- **Weekly, bi-weekly, every-4-weeks and monthly** pay cycles; monthly payday as a fixed date or last working day
+  (optional move to the previous Friday on weekends, month-end clamping); fortnightly/4-weekly anchored on a chosen payday.
+- **Customizable cut-off**: 1 week, 2 weeks, none (payday), custom days before payday, or a fixed weekday / date.
+- Descriptive outline under every Settings option (current job & company, pay cycle & cut-off, pattern, allowances,
+  diagnostics, toggles and actions). DB v11 (additive migration).
+
+### Changed
+- Monthly paydays that fall on a weekend are paid on the previous Friday by default (switchable).
+
+Publisher: SK Studios (Personal Use Only)
+
 ## 1.6.0.0.0 — 2026-11-27 — Launch-crash fix, payslip periods, allowances, diagnostics (versionCode 8)
 
 ### Fixed

@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.data.DayRecord
@@ -35,6 +36,17 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
     val range = "${Format.shortDay(week.startEpochDay)} – ${Format.shortDay(week.endEpochDayExclusive - 1)}"
 
     IosScreen(title = "This Week") {
+        // Always show which job is active (the switcher chips only appear with 2+ jobs).
+        val activeJob = jobs.firstOrNull { it.id == currentJobId }
+        if (jobs.size <= 1 && activeJob != null) {
+            androidx.compose.material3.Text(
+                activeJob.displayName,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                color = com.worktracker.ui.theme.LocalIos.current.secondaryLabel,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+        }
         if (jobs.size > 1) {
             JobSwitcher(jobs, currentJobId, combined, onJob = { vm.setCurrentJob(it); combined = false }, onAll = { combined = true })
             Spacer(Modifier.height(4.dp))

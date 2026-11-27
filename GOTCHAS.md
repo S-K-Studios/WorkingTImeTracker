@@ -1,9 +1,14 @@
 # Work Time Tracker — GOTCHAS
 
-**Project:** Work Time Tracker · **Version:** 1.6.0.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
+**Project:** Work Time Tracker · **Version:** 1.7.0.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
 
 One or two lines per resolved bug: root cause + fix.
 
 - `Can only use lower 16 bits for requestCode` (1.5.0.0.0 launch crash): `rememberLauncherForActivityResult(...).launch` on a `FragmentActivity` hits `ActivityCompat.requestPermissions` with a registry code > 0xFFFF. Fixed by `PermissionRequests.requestIfNeeded` (guarded launch + fixed-code fallback).
 - Shell/Gradle on this machine: first cold Gradle build takes ~5 min; emulator needs `-gpu swiftshader_indirect` and animations off to avoid ANRs on cold start.
 - Do not change `PaySettings.payFrequency` for payslip grouping — it drives tax maths (weekly basis). Payslip cadence is the separate `payslipFrequency`.
+- "Delete all data" looked like it worked but kept the app on the main tabs: `Repository.clearAllData` only emptied Room and re-inserted a job; it never cleared the `onboarded` flag, legacy prefs, app lock, reminders (WorkManager) or `cacheDir/exports`. Fix: `DataWiper` (isolated steps, DB → files → settings last) + `SettingsStore.clearAll()`; run it in the ViewModel scope (the screen leaves composition when onboarding flips) and create the NavController after the onboarding check so no stale route survives.
+- Don't put a long string in `ValueRow` (label has `weight(1f)`, so the value gets squeezed into a tall narrow column). Use `StackedRow` for pay-cycle / allowance / job summaries.
+- Job `name` always holds the combined "Title · Company" label (set by `Job.withIdentity`); saving pay settings rebuilds the job via `Job.from(...)` — copy `jobTitle`/`company` back or the identity is lost.
+- Payslip cut-off model: period for a payday = the days up to and including its cut-off date (`DAYS_BEFORE_PAYDAY` offset, or latest fixed weekday/day-of-month before payday). Offset 0 = cut-off on payday itself.
+- Emulator: "Process system isn't responding" right after boot/install is the emulator's system_server, not the app — tap Wait / press Home and give it a couple of minutes.

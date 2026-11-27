@@ -1,17 +1,19 @@
 # Work Time Tracker — SNAPSHOT
 
-**Project:** Work Time Tracker · **Version:** 1.6.0.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
+**Project:** Work Time Tracker · **Version:** 1.7.0.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
 
 ## Current state
-- Stack / entry points: native Android — Kotlin, Jetpack Compose, Room (schema v10), Glance widget, WorkManager. Entry: `WorkTrackerApp` (crash logger) → `MainActivity` → `AppRoot` (setup if not onboarded, else tabs).
-- Layout: `data/` (Room, SettingsStore, BackupManager), `domain/` (SummaryEngine, PayPeriods, AllowanceEngine, Rota), `pay/` (tax engine, Allowances), `diag/` (CrashLogger), `ui/` (screens; `OnboardingScreen` 3-zone setup, `PayExtrasUi`, `DiagnosticsUi`, `SettingsPayExtras`), `util/PermissionRequests`.
-- Package `com.worktracker`; offline only (no INTERNET permission); APK `release/WorkTimeTracker-1.6.0.0.0.apk`.
+- Stack / entry points: native Android — Kotlin, Jetpack Compose, Room (schema v11), Glance widget, WorkManager. Entry: `WorkTrackerApp` (crash logger) → `MainActivity` → `AppRoot` (setup if not onboarded, else tabs).
+- Layout: `data/` (Room, SettingsStore, BackupManager, `DataWiper`), `domain/` (SummaryEngine, `PayCycle` pay-period engine, AllowanceEngine, Rota), `pay/` (tax engine, Allowances), `diag/` (CrashLogger), `ui/` (screens; `OnboardingScreen`, `PayslipFields`, `PayExtrasUi`, `SettingsOutlines`, `DiagnosticsUi`), `util/PermissionRequests`.
+- Package `com.worktracker`; offline only (no INTERNET permission); APK `release/WorkTimeTracker-1.7.0.0.0.apk`.
+- Jobs: each has its own title + company (`name` = combined label), rate, rota, allowances, pay cycle and records.
+- Pay cycles: weekly / bi-weekly / 4-weekly / monthly; cut-off = fixed weekday/date or N days before payday (quick 7 / 14 / 0 / custom).
 
 ## Root causes found
-- Fatal launch crash `IllegalArgumentException: Can only use lower 16 bits for requestCode` at `MainActivity.kt:139`: `ActivityResultLauncher.launch(POST_NOTIFICATIONS)` on a `FragmentActivity` routes through `ActivityCompat.requestPermissions`, which rejects the registry's request codes (> 0xFFFF). Reproduced on the Pixel_6a emulator (API 34) with the new guard: the exception was caught, logged non-fatally by `CrashLogger` (stack in `files/diagnostics/crash_logs.json`) and the classic fallback (code 4101) showed the permission dialog. Fix: `PermissionRequests.requestIfNeeded` (check grant → guarded launch → fallback).
-- Hardening: `DayRecord.recordType` no longer throws on unknown types; `SettingsStore` reads tolerate wrong-typed prefs; widget refresh, reminder scheduling, setup save and first-run seeding are try/catch guarded.
+- 1.5 launch crash (`Can only use lower 16 bits for requestCode`, `MainActivity.kt:139`): activity-result launcher on a `FragmentActivity`; fixed with `PermissionRequests.requestIfNeeded` (guard + fixed-code fallback). Reproduced and caught on-device (see GOTCHAS).
+- Delete all data (fixed in 1.7): never cleared the onboarding flag, legacy prefs, app lock, reminders or export files; the screen's coroutine scope would also have been cancelled mid-wipe. Now `DataWiper` + `SettingsStore.clearAll()` in the ViewModel scope.
 
 ## Verification
 - Tests / build: see VERIFY.md (unit tests, lint, release build, aapt, signature, checksum).
-- Visual (Pixel_6a, API 34): confirmed — Dark: welcome, rate, pattern cards, 1-week hours grid, payday/cut-off, extra pay, confirmation summary, completing setup (no crash, permission dialog shown), post-setup dashboard, cold relaunch. Light: welcome, payday/cut-off, cold-launch dashboard, Settings > Diagnostics. Footer button clears the nav bar in every captured step.
-- Needs manual check: 2–4 week setup flow and Monthly payday fields on-device; Edit Day allowance fields; crash banner appearance after a real fatal crash; Export Log File share sheet.
+- Visual (Pixel_6a, API 34): confirmed — Dark: welcome, Your job, payday & cut-off (weekly and 2-weekly with Next payday + five cut-off cards), confirmation summary (stacked rows after a layout fix), dashboard with active-job label, all Settings outlines, Delete all data screen, post-wipe welcome with the "All data deleted" notice. Light: post-wipe welcome, Settings top with outlines after re-setup. Re-setup after the wipe produced exactly one fresh "Job 1" with weekly defaults (no stale data); `shared_prefs/settings.xml` was an empty map after the wipe.
+- Needs manual check: Monthly / 4-weekly / custom-days UI paths on-device, adding a second job and the switcher chips, Light-theme payday step with the new cut-off cards, Export Log File share sheet.

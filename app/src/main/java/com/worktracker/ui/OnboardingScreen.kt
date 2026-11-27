@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,9 +51,10 @@ import com.worktracker.util.Format
 import java.time.LocalDate
 
 private const val STEP_WELCOME = 0
-private const val STEP_RATE = 1
-private const val STEP_PATTERN = 2
-private const val STEP_WEEKS_START = 3
+private const val STEP_JOB = 1
+private const val STEP_RATE = 2
+private const val STEP_PATTERN = 3
+private const val STEP_WEEKS_START = 4
 
 /**
  * First-run setup. Every step uses the same full-height 3-zone layout:
@@ -63,6 +65,8 @@ private const val STEP_WEEKS_START = 3
 fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
 
+    var jobTitle by remember { mutableStateOf("") }
+    var company by remember { mutableStateOf("") }
     var rate by remember { mutableStateOf("12.21") }
     var patternLength by remember { mutableStateOf(1) }
     val weekFields = remember { (0 until 4).map { WeeklySchedule().hours.map { h -> mutableStateOf(Format.plain(h)) } } }
@@ -72,7 +76,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     var leaveDays by remember { mutableStateOf("28") }
     var showDisclaimer by remember { mutableStateOf(false) }
 
-    // Step order: Welcome, Rate, Pattern, Week hours × N, Pay dates, Allowances, Details, Confirm.
+    // Step order: Welcome, Job, Rate, Pattern, Week hours × N, Pay dates, Allowances, Details, Confirm.
     val stepPay = STEP_WEEKS_START + patternLength
     val stepAllow = stepPay + 1
     val stepDetails = stepAllow + 1
@@ -106,10 +110,10 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             weeks = weeks,
             anchorEpochDay = anchor,
             leaveEntitlementDays = leaveDays.toDoubleOrNull(),
-            payslipFrequency = payslip.frequency,
-            paydayValue = payslip.paydayValue,
-            cutOffValue = payslip.cutOffValue,
-            allowances = allowances
+            payslip = payslip,
+            allowances = allowances,
+            jobTitle = jobTitle,
+            company = company
         )
         onDone()
     }
@@ -118,15 +122,27 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     when (step) {
         STEP_WELCOME -> SetupScaffold(
             stepLabel = null, step = 0, totalSteps = totalSteps,
-            title = "Congratulations on the new job!",
-            subtitle = "Let's get you set up — it only takes a minute and everything is editable later.",
-            onBack = null, onNext = { step = STEP_RATE }, nextLabel = "Let's get started"
-        ) { WelcomeContent() }
+            title = "Welcome — congratulations!",
+            subtitle = "You're about to set up structured shift and payslip tracking. It takes about a minute, " +
+                "and everything stays editable in Settings.",
+            onBack = null, onNext = { step = STEP_JOB }, nextLabel = "Let's get started"
+        ) { WelcomeContent(vm) }
+
+        STEP_JOB -> SetupScaffold(
+            label, step, totalSteps, "Your job",
+            "Each job keeps its own shifts, rate, allowances and payslips. You can add more jobs later in Settings.",
+            onBack = { step = STEP_WELCOME }, onNext = { step = STEP_RATE }
+        ) {
+            InsetGroup(rows = listOf(
+                { FieldRow("Job title (e.g. Care Assistant)", jobTitle, { jobTitle = it.take(60) }) },
+                { FieldRow("Company (e.g. Sunrise Care Ltd)", company, { company = it.take(60) }) }
+            ))
+        }
 
         STEP_RATE -> SetupScaffold(
             label, step, totalSteps, "What's your hourly rate?",
             "Used to estimate your gross and take-home pay. You can override it on individual days later.",
-            onBack = { step = STEP_WELCOME }, onNext = { step = STEP_PATTERN },
+            onBack = { step = STEP_JOB }, onNext = { step = STEP_PATTERN },
             nextEnabled = rate.toDoubleOrNull()?.let { it > 0.0 } == true
         ) {
             InsetGroup(rows = listOf {
@@ -200,7 +216,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             "Check your pattern, payslip and pay summary. Everything is editable later in Settings.",
             onBack = { step = stepDetails }, onNext = { showDisclaimer = true }, nextLabel = "Complete Setup"
         ) {
-            SummaryPreview(rate, patternLength, weekFields, payslip, allowances, start, leaveDays)
+            SummaryPreview(jobTitle, company, rate, patternLength, weekFields, payslip, allowances, start, leaveDays)
         }
     }
 
@@ -306,14 +322,27 @@ private fun StepDots(total: Int, current: Int) {
 }
 
 @Composable
-private fun WelcomeContent() {
+private fun WelcomeContent(vm: AppViewModel) {
+    val ios = LocalIos.current
+    val notice by vm.wipeNotice.collectAsStateWithLifecycle()
+    notice?.let { msg ->
+        // Shown once after "Delete all data" so it's clear the wipe worked and you're back at the start.
+        Column(
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .background(ios.green.copy(alpha = 0.16f)).padding(12.dp)
+        ) {
+            Text(msg, style = MaterialTheme.typography.bodyMedium, color = ios.label)
+            TextButton(onClick = { vm.dismissWipeNotice() }) { Text("OK") }
+        }
+    }
     InsetGroup(
-        header = "What you can do",
+        header = "Quick steps",
         rows = listOf(
-            { FeatureRow("Track your hours", "Confirm or edit each day in seconds — schedule pre-filled for you.") },
-            { FeatureRow("See your take-home pay", "Income Tax, NI, pension and sick pay estimated from current gov.uk rates.") },
-            { FeatureRow("Payslip periods & allowances", "Hours and extras grouped by your payday and cut-off.") },
-            { FeatureRow("100% private", "Fully offline. No account, no ads, no tracking — your data stays on this device.") }
+            { FeatureRow("1 · Your job", "Job title and company — add more jobs any time.") },
+            { FeatureRow("2 · Rate & rota", "Hourly rate and a 1–4 week working pattern.") },
+            { FeatureRow("3 · Pay dates", "Weekly, bi-weekly, 4-weekly or monthly pay, with your cut-off rule.") },
+            { FeatureRow("4 · Extras", "Optional Sunday, night and custom allowances.") },
+            { FeatureRow("100% private", "Fully offline. No account, no ads, no tracking — data stays on this device.") }
         )
     )
 }
@@ -348,6 +377,8 @@ private fun dayName(short: String) = when (short) {
 /** Live "Pattern, Payslip & Pay Summary" preview on the confirmation step. */
 @Composable
 private fun SummaryPreview(
+    jobTitle: String,
+    company: String,
     rate: String,
     patternLength: Int,
     weekFields: List<List<MutableState<String>>>,
@@ -369,6 +400,7 @@ private fun SummaryPreview(
     InsetGroup(
         header = "Pattern",
         rows = buildList<@Composable () -> Unit> {
+            add { StackedRow("Job", com.worktracker.data.Job.identityLabel(jobTitle, company).ifBlank { "Job 1" }) }
             add { ValueRow("Pattern", if (patternLength == 1) "1 week, repeats weekly" else "$patternLength weeks, repeating") }
             weekHours.forEachIndexed { i, h ->
                 add { ValueRow(if (patternLength == 1) "Weekly hours" else "Week ${i + 1} hours", Format.hours(h)) }
@@ -379,8 +411,9 @@ private fun SummaryPreview(
     InsetGroup(
         header = "Payslip",
         rows = listOf(
-            { ValueRow("Cadence", if (payslip.frequency == PayFrequency.WEEKLY) "Weekly" else "Monthly") },
+            { StackedRow("Pay cycle", payslip.summary()) },
             { ValueRow("Current period", "${Format.shortDay(period.start)} – ${Format.shortDay(period.endInclusive)}") },
+            { ValueRow("Cut-off date", Format.day(period.endInclusive)) },
             { ValueRow("Days in period", "${period.days}") },
             { ValueRow("Payday", Format.day(period.payDate)) }
         )
@@ -391,7 +424,7 @@ private fun SummaryPreview(
         rows = listOf(
             { ValueRow("Base hours in period", Format.hours(baseHours)) },
             { ValueRow("Base pay", Format.money(basePay)) },
-            { ValueRow("Allowances", allowanceSummary(allowances)) },
+            { StackedRow("Allowances", allowanceSummary(allowances)) },
             { ValueRow("Start date / leave", (if (start > 0L) Format.day(start) else "Not set") + " · ${leaveDays.ifBlank { "0" }}d") }
         )
     )

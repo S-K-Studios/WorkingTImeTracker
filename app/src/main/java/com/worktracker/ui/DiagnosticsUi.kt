@@ -135,15 +135,16 @@ fun DiagnosticsSection() {
     val kb = remember(tick) { ((logger?.sizeBytes() ?: 0L) + 512) / 1024 }
 
     SectionHeader("Diagnostics & Issue Logs")
+    SectionFooter(SettingsOutlines.diagnostics(count, kb))
     InsetGroup(
         footer = "Stored only on this device (max 200 KB, oldest entries dropped). Nothing is ever sent anywhere. " +
             "Entries hold app version, device/OS, screen and stack trace — never your notes or pay details.",
         rows = listOf(
             { ValueRow("Logged entries", "$count · $kb KB") },
-            { NavRow("View log", titleColor = ios.blue, showChevron = false) { viewing = true } },
-            { NavRow("Copy Crash Report", titleColor = ios.blue, showChevron = false) { copyCrashReport(context) } },
-            { NavRow("Export Log File", titleColor = ios.blue, showChevron = false) { exportCrashLog(context) } },
-            { NavRow("Clear Logs", titleColor = ios.red, showChevron = false) { confirmClear = true } }
+            { NavRow("View log", subtitle = SettingsOutlines.DIAG_VIEW, titleColor = ios.blue, showChevron = false) { viewing = true } },
+            { NavRow("Copy Crash Report", subtitle = SettingsOutlines.DIAG_COPY, titleColor = ios.blue, showChevron = false) { copyCrashReport(context) } },
+            { NavRow("Export Log File", subtitle = SettingsOutlines.DIAG_EXPORT, titleColor = ios.blue, showChevron = false) { exportCrashLog(context) } },
+            { NavRow("Clear Logs", subtitle = SettingsOutlines.DIAG_CLEAR, titleColor = ios.red, showChevron = false) { confirmClear = true } }
         )
     )
     if (viewing) CrashLogDialog(onClose = { viewing = false })

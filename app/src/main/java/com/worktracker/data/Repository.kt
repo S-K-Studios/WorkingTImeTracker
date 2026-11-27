@@ -66,17 +66,24 @@ class Repository private constructor(
     suspend fun upsert(record: DayRecord) = dao.upsert(record)
     suspend fun deleteDay(jobId: Long, epochDay: Long) = dao.deleteByDay(jobId, epochDay)
 
-    /** Wipe everything and start again with a single fresh job. */
+    /** Delete every job and day record (one transaction). Settings are cleared separately by [DataWiper]. */
     suspend fun clearAllData() {
-        val id = db.withTransaction {
+        db.withTransaction {
             dao.clear()
             jobDao.clear()
-            jobDao.insert(Job(name = "Job 1", position = 0))
         }
-        settings.resetTaxConfigToDefaults()
-        settings.updateReminders(ReminderSettings())
-        settings.setCurrentJobId(id)
     }
+
+    /** The full "Delete all data" operation: database, settings, reminders, export files, widget. */
+    fun wiper(context: Context, refreshWidget: suspend () -> Unit) = DataWiper(
+        clearDatabase = { clearAllData() },
+        clearSettings = { settings.clearAll() },
+        cancelReminders = {
+            androidx.work.WorkManager.getInstance(context.applicationContext).cancelUniqueWork("daily_reminders")
+        },
+        clearExportFiles = { DataWiper.deleteContents(java.io.File(context.applicationContext.cacheDir, "exports")) },
+        refreshWidget = refreshWidget
+    )
 
     /** Wipe only one job's recorded days, keeping the job and its settings. */
     suspend fun clearJobRecords(jobId: Long) = dao.deleteForJob(jobId)

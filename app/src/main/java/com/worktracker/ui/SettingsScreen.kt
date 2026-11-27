@@ -52,7 +52,7 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
     val currentJobObj by vm.currentJob.collectAsStateWithLifecycle()
     val jobs by vm.jobs.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
-    val currentName = jobs.firstOrNull { it.id == currentJobId }?.name ?: "—"
+    val currentName = jobs.firstOrNull { it.id == currentJobId }?.displayName ?: "—"
 
     IosScreen(title = "Settings") {
         JobsSection(vm)
@@ -70,6 +70,7 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         DiagnosticsSection()
         Spacer(Modifier.height(20.dp))
         ContentPadding { PlainButton("Delete all data", onClick = onDeleteAllData, destructive = true) }
+        SectionFooter(SettingsOutlines.DELETE_ALL)
         SectionFooter(
             "Changes save automatically. Fully offline — no ads, no tracking, no account. Your data " +
                 "stays on this device. Tax, NI and absence figures are estimates based on the editable " +
@@ -106,17 +107,17 @@ private fun JobsSection(vm: AppViewModel) {
     val current = jobs.firstOrNull { it.id == currentJobId }
 
     InsetGroup(
-        header = "Jobs",
+        header = "Jobs · ${SettingsOutlines.jobs(jobs, current)}",
         footer = "Each job has its own schedule, pay and records. Pick one to view and edit it.",
         rows = buildList<@Composable () -> Unit> {
             jobs.forEach { job ->
-                add { SelectionRow(job.name, job.id == currentJobId) { vm.setCurrentJob(job.id) } }
+                add { SelectionRow(job.displayName, job.id == currentJobId, subtitle = SettingsOutlines.jobRow(job)) { vm.setCurrentJob(job.id) } }
             }
-            add { NavRow("Add a job", titleColor = ios.blue, showChevron = false) { addOpen = true } }
-            add { NavRow("Rename current job", titleColor = ios.blue, showChevron = false) { renameOpen = true } }
-            add { NavRow("Fill bank holidays…", titleColor = ios.blue, showChevron = false) { holidaysOpen = true } }
-            add { NavRow("Clear this job's records", titleColor = ios.orange, showChevron = false) { clearOpen = true } }
-            if (jobs.size > 1) add { NavRow("Delete current job", titleColor = ios.red, showChevron = false) { deleteOpen = true } }
+            add { NavRow("Add a job", subtitle = SettingsOutlines.ADD_JOB, titleColor = ios.blue, showChevron = false) { addOpen = true } }
+            add { NavRow("Edit job title & company", subtitle = SettingsOutlines.editJob(current), titleColor = ios.blue, showChevron = false) { renameOpen = true } }
+            add { NavRow("Fill bank holidays…", subtitle = SettingsOutlines.FILL_HOLIDAYS, titleColor = ios.blue, showChevron = false) { holidaysOpen = true } }
+            add { NavRow("Clear this job's records", subtitle = SettingsOutlines.CLEAR_RECORDS, titleColor = ios.orange, showChevron = false) { clearOpen = true } }
+            if (jobs.size > 1) add { NavRow("Delete current job", subtitle = SettingsOutlines.DELETE_JOB, titleColor = ios.red, showChevron = false) { deleteOpen = true } }
         }
     )
 
@@ -144,12 +145,12 @@ private fun JobsSection(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { clearOpen = false },
             title = { Text("Clear this job's records?") },
-            text = { Text("This deletes all recorded days for \"${current?.name}\" but keeps the job and its settings.") },
+            text = { Text("This deletes all recorded days for \"${current?.displayName}\" but keeps the job and its settings.") },
             confirmButton = {
                 TextButton(onClick = {
                     clearOpen = false
                     val toRestore = allRecords.filter { it.jobId == current?.id }
-                    val jobName = current?.name ?: "job"
+                    val jobName = current?.displayName ?: "job"
                     vm.clearCurrentJobRecords()
                     if (toRestore.isNotEmpty()) showUndo("Cleared ${toRestore.size} record(s) for \"$jobName\"") { vm.restoreRecords(toRestore) }
                 }) { Text("Clear records") }
@@ -158,11 +159,11 @@ private fun JobsSection(vm: AppViewModel) {
         )
     }
 
-    if (addOpen) TextPromptDialog("Add a job", "Job name", "") { name -> addOpen = false; if (name != null) vm.addJob(name) }
+    if (addOpen) JobIdentityDialog("Add a job", "", "") { t, c -> addOpen = false; if (t != null) vm.addJob(t, c) }
     if (renameOpen) {
         val current = jobs.firstOrNull { it.id == currentJobId }
-        TextPromptDialog("Rename job", "Job name", current?.name ?: "") { name ->
-            renameOpen = false; if (name != null && current != null) vm.renameJob(current.id, name)
+        JobIdentityDialog("Edit job", current?.jobTitle ?: "", current?.company ?: "") { t, c ->
+            renameOpen = false; if (t != null && current != null) vm.updateJobIdentity(current.id, t, c)
         }
     }
     if (deleteOpen) {
@@ -170,14 +171,14 @@ private fun JobsSection(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { deleteOpen = false },
             title = { Text("Delete job?") },
-            text = { Text("This permanently deletes \"${current?.name}\" and all of its records.") },
+            text = { Text("This permanently deletes \"${current?.displayName}\" and all of its records.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleteOpen = false
                     current?.let { job ->
                         val records = allRecords.filter { it.jobId == job.id }
                         vm.deleteJob(job.id)
-                        showUndo("Deleted \"${job.name}\"") { vm.restoreJob(job, records) }
+                        showUndo("Deleted \"${job.displayName}\"") { vm.restoreJob(job, records) }
                     }
                 }) { Text("Delete") }
             },
@@ -211,6 +212,28 @@ private fun BankHolidayFillDialog(onDismiss: () -> Unit, onFill: (com.worktracke
 }
 
 @Composable
+private fun JobIdentityDialog(title: String, initialTitle: String, initialCompany: String, onDone: (String?, String) -> Unit) {
+    var jobTitle by remember { mutableStateOf(initialTitle) }
+    var company by remember { mutableStateOf(initialCompany) }
+    AlertDialog(
+        onDismissRequest = { onDone(null, "") },
+        title = { Text(title) },
+        text = {
+            androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = jobTitle, onValueChange = { jobTitle = it.take(60) },
+                    label = { Text("Job title") }, singleLine = true)
+                OutlinedTextField(value = company, onValueChange = { company = it.take(60) },
+                    label = { Text("Company") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDone(jobTitle.trim(), company.trim()) }, enabled = jobTitle.isNotBlank() || company.isNotBlank()) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = { onDone(null, "") }) { Text("Cancel") } }
+    )
+}
+
+@Composable
 private fun TextPromptDialog(title: String, label: String, initial: String, onDone: (String?) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
@@ -239,8 +262,8 @@ private fun StartDateSection(settings: PaySettings, onSave: (PaySettings) -> Uni
         header = "Employment",
         footer = "Days before your start date aren't pre-filled from the schedule, so past years stay empty.",
         rows = buildList<@Composable () -> Unit> {
-            add { NavRow("Work start date", value = if (start > 0L) Format.day(start) else "Not set", onClick = ::openPicker) }
-            if (start > 0L) add { NavRow("Clear start date", titleColor = ios.red, showChevron = false) { onSave(settings.copy(workStartEpochDay = 0L)) } }
+            add { NavRow("Work start date", subtitle = SettingsOutlines.startDate(start), value = if (start > 0L) Format.day(start) else "Not set", onClick = ::openPicker) }
+            if (start > 0L) add { NavRow("Clear start date", subtitle = "Go back to pre-filling every past day", titleColor = ios.red, showChevron = false) { onSave(settings.copy(workStartEpochDay = 0L)) } }
         }
     )
 }
@@ -248,7 +271,7 @@ private fun StartDateSection(settings: PaySettings, onSave: (PaySettings) -> Uni
 @Composable
 private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Weekly schedule", expanded) { expanded = !expanded }
+    CollapsibleHeader("Weekly schedule", expanded, subtitle = SettingsOutlines.schedule(job)) { expanded = !expanded }
     if (!expanded || job == null) return
     val context = LocalContext.current
 
@@ -310,7 +333,7 @@ private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) 
         InsetGroup(
             footer = "Which week is \"Week 1\"? Pick any date that falls in it — used to work out which week applies today.",
             rows = listOf {
-                NavRow("Week 1 falls on", value = if (anchor > 0L) Format.day(anchor) else "This week", onClick = ::openAnchorPicker)
+                NavRow("Week 1 falls on", subtitle = "Which date sits in Week 1 of the repeating pattern", value = if (anchor > 0L) Format.day(anchor) else "This week", onClick = ::openAnchorPicker)
             }
         )
     }
@@ -320,7 +343,7 @@ private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) 
 private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, config: TaxYearConfig) {
     val ios = LocalIos.current
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Pay", expanded) { expanded = !expanded }
+    CollapsibleHeader("Pay", expanded, subtitle = SettingsOutlines.pay(settings)) { expanded = !expanded }
     if (!expanded) return
     var rate by remember { mutableStateOf(Format.plain(settings.hourlyRate)) }
     var code by remember { mutableStateOf(settings.taxCode) }
@@ -367,8 +390,8 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
             "Cumulative: tax is based on total pay so far this tax year, like most real payslips " +
                 "— it self-corrects week to week and can show a refund after a quieter week.",
         rows = listOf(
-            { SelectionRow("Period (default)", taxBasis == TaxBasis.PERIOD) { taxBasis = TaxBasis.PERIOD; save() } },
-            { SelectionRow("Cumulative", taxBasis == TaxBasis.CUMULATIVE) { taxBasis = TaxBasis.CUMULATIVE; save() } }
+            { SelectionRow("Period (default)", taxBasis == TaxBasis.PERIOD, subtitle = "Each week is taxed on its own") { taxBasis = TaxBasis.PERIOD; save() } },
+            { SelectionRow("Cumulative", taxBasis == TaxBasis.CUMULATIVE, subtitle = "Based on total pay so far this tax year") { taxBasis = TaxBasis.CUMULATIVE; save() } }
         )
     )
     InsetGroup(
@@ -386,7 +409,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
             "off if you get bank holidays off (mark those days \"Bank holiday\" type instead — " +
             "still paid, at Bank holiday ×, but not counted as worked).",
         rows = buildList<@Composable () -> Unit> {
-            add { SelectionRow("Off", bankHolidayNation == null) { bankHolidayNation = null; save() } }
+            add { SelectionRow("Off", bankHolidayNation == null, subtitle = "Bank holidays are not treated as worked") { bankHolidayNation = null; save() } }
             com.worktracker.pay.UkNation.entries.forEach { n ->
                 add { SelectionRow(n.label, bankHolidayNation == n) { bankHolidayNation = n; save() } }
             }
@@ -412,7 +435,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
     InsetGroup(
         header = "Pension scheme",
         rows = PensionScheme.entries.map { s ->
-            { SelectionRow(schemeLabel(s), s == scheme) { scheme = s; save() } }
+            { SelectionRow(schemeLabel(s), s == scheme, subtitle = SettingsOutlines.pensionScheme(s)) { scheme = s; save() } }
         }
     )
     if (scheme != PensionScheme.NONE) {
@@ -441,7 +464,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
         footer = "Repayments are estimated the same way as Income Tax — 9% above the plan threshold, " +
             "6% above the Postgraduate Loan threshold. Both can apply at once.",
         rows = listOf(
-            { SelectionRow("No student loan", slPlan == StudentLoanPlan.NONE) { slPlan = StudentLoanPlan.NONE; save() } },
+            { SelectionRow("No student loan", slPlan == StudentLoanPlan.NONE, subtitle = "No repayments deducted") { slPlan = StudentLoanPlan.NONE; save() } },
             { SelectionRow("Plan 1", slPlan == StudentLoanPlan.PLAN_1) { slPlan = StudentLoanPlan.PLAN_1; save() } },
             { SelectionRow("Plan 2", slPlan == StudentLoanPlan.PLAN_2) { slPlan = StudentLoanPlan.PLAN_2; save() } },
             { SelectionRow("Plan 4 (Scotland)", slPlan == StudentLoanPlan.PLAN_4) { slPlan = StudentLoanPlan.PLAN_4; save() } },
@@ -449,14 +472,14 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
         )
     )
     InsetGroup(rows = listOf {
-        SwitchRow("Postgraduate Loan", postgrad) { postgrad = it; save() }
+        SwitchRow("Postgraduate Loan", postgrad, subtitle = SettingsOutlines.POSTGRAD) { postgrad = it; save() }
     })
 }
 
 @Composable
 private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Annual leave", expanded) { expanded = !expanded }
+    CollapsibleHeader("Annual leave", expanded, subtitle = SettingsOutlines.leave(settings)) { expanded = !expanded }
     if (!expanded) return
     var days by remember { mutableStateOf(Format.plain(settings.leaveEntitlementDays)) }
     var month by remember { mutableStateOf(settings.leaveYearStartMonth.toString()) }
@@ -479,15 +502,15 @@ private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) ->
 @Composable
 private fun RemindersSection(vm: AppViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Reminders", expanded) { expanded = !expanded }
-    if (!expanded) return
     val rem by vm.reminders.collectAsStateWithLifecycle()
+    CollapsibleHeader("Reminders", expanded, subtitle = SettingsOutlines.reminders(rem)) { expanded = !expanded }
+    if (!expanded) return
     InsetGroup(
         footer = "On-device reminders only — no internet, no tracking.",
         rows = listOf(
-            { SwitchRow("Daily: confirm today's hours", rem.dailyConfirm) { vm.updateReminders(rem.copy(dailyConfirm = it)) } },
-            { SwitchRow("Weekly: confirm the week", rem.weeklyConfirm) { vm.updateReminders(rem.copy(weeklyConfirm = it)) } },
-            { SwitchRow("Monthly: leave balance", rem.leaveReminder) { vm.updateReminders(rem.copy(leaveReminder = it)) } }
+            { SwitchRow("Daily: confirm today's hours", rem.dailyConfirm, subtitle = SettingsOutlines.REM_DAILY) { vm.updateReminders(rem.copy(dailyConfirm = it)) } },
+            { SwitchRow("Weekly: confirm the week", rem.weeklyConfirm, subtitle = SettingsOutlines.REM_WEEKLY) { vm.updateReminders(rem.copy(weeklyConfirm = it)) } },
+            { SwitchRow("Monthly: leave balance", rem.leaveReminder, subtitle = SettingsOutlines.REM_LEAVE) { vm.updateReminders(rem.copy(leaveReminder = it)) } }
         )
     )
     if (rem.weeklyConfirm) {
@@ -506,19 +529,20 @@ private fun RemindersSection(vm: AppViewModel) {
     }
     Spacer(Modifier.height(10.dp))
     ContentPadding { PlainButton("Send a test notification", onClick = { vm.sendTestNotification() }) }
+    SectionFooter(SettingsOutlines.TEST_NOTIFICATION)
 }
 
 @Composable
 private fun SecuritySection(vm: AppViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Security", expanded) { expanded = !expanded }
-    if (!expanded) return
     val appLockEnabled by vm.appLockEnabled.collectAsStateWithLifecycle()
+    CollapsibleHeader("Security", expanded, subtitle = SettingsOutlines.security(appLockEnabled)) { expanded = !expanded }
+    if (!expanded) return
     InsetGroup(
         footer = "Require your device's Face/fingerprint unlock (or PIN) to open the app. " +
             "If your device has no screen lock set up, this has no effect.",
         rows = listOf {
-            SwitchRow("Require unlock to open app", appLockEnabled) { vm.setAppLockEnabled(it) }
+            SwitchRow("Require unlock to open app", appLockEnabled, subtitle = SettingsOutlines.APP_LOCK) { vm.setAppLockEnabled(it) }
         }
     )
 }
@@ -527,7 +551,7 @@ private fun SecuritySection(vm: AppViewModel) {
 private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -> Unit, onReset: () -> Unit) {
     val ios = LocalIos.current
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Tax year rates", expanded) { expanded = !expanded }
+    CollapsibleHeader("Tax year rates", expanded, subtitle = SettingsOutlines.taxRates(configSet)) { expanded = !expanded }
     if (!expanded) return
     val configs = configSet.configs
     if (configs.isEmpty()) return
@@ -664,7 +688,7 @@ private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -
 @Composable
 private fun BackupSection(vm: AppViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    CollapsibleHeader("Backup & restore", expanded) { expanded = !expanded }
+    CollapsibleHeader("Backup & restore", expanded, subtitle = SettingsOutlines.BACKUP) { expanded = !expanded }
     if (!expanded) return
     val ios = LocalIos.current
     val context = LocalContext.current
@@ -703,8 +727,8 @@ private fun BackupSection(vm: AppViewModel) {
     InsetGroup(
         footer = "Save all your data to a JSON file you control, or restore it on a new phone. Restoring replaces everything.",
         rows = listOf(
-            { NavRow("Back up (export JSON)", titleColor = ios.blue, showChevron = false) { exportLauncher.launch("worktracker_backup.json") } },
-            { NavRow("Restore (import JSON)", titleColor = ios.blue, showChevron = false) { importLauncher.launch(arrayOf("application/json", "*/*")) } }
+            { NavRow("Back up (export JSON)", subtitle = SettingsOutlines.BACKUP_EXPORT, titleColor = ios.blue, showChevron = false) { exportLauncher.launch("worktracker_backup.json") } },
+            { NavRow("Restore (import JSON)", subtitle = SettingsOutlines.BACKUP_RESTORE, titleColor = ios.blue, showChevron = false) { importLauncher.launch(arrayOf("application/json", "*/*")) } }
         )
     )
     InsetGroup(
@@ -712,7 +736,7 @@ private fun BackupSection(vm: AppViewModel) {
             "to anyone who gets hold of it without also knowing the password. You'll need the same " +
             "password to restore it. If you forget it, the backup can't be recovered.",
         rows = buildList<@Composable () -> Unit> {
-            add { SwitchRow("Encrypt backup with a password", encryptExport) { encryptExport = it } }
+            add { SwitchRow("Encrypt backup with a password", encryptExport, subtitle = SettingsOutlines.BACKUP_ENCRYPT) { encryptExport = it } }
             if (encryptExport) {
                 add {
                     FieldRow("Password", exportPassword, { exportPassword = it }, KeyboardType.Password,

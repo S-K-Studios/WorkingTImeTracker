@@ -7,7 +7,9 @@ import com.worktracker.pay.AgeBand
 import com.worktracker.pay.AllowanceConfig
 import com.worktracker.pay.AllowanceMode
 import com.worktracker.pay.AllowanceRule
+import com.worktracker.pay.CutOffRule
 import com.worktracker.pay.PayFrequency
+import com.worktracker.pay.PaydayRule
 import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionBasis
 import com.worktracker.pay.PensionScheme
@@ -65,8 +67,25 @@ data class Job(
     val nightRate: Double = 0.0,
     val nightStartHour: Int = 22,
     val nightEndHour: Int = 6,
-    val customAllowances: String = ""
+    val customAllowances: String = "",
+    val paydayRule: String = PaydayRule.FIXED_DAY.name,
+    val cutOffRule: String = CutOffRule.FIXED_DATE.name,
+    val cutOffDaysBefore: Int = 0,
+    val cycleAnchorEpochDay: Long = 0L,
+    val weekendAdjust: Boolean = true,
+    /** Separate job title and employer; [name] always holds the combined display label. */
+    val jobTitle: String = "",
+    val company: String = ""
 ) {
+    /** Label used everywhere a job is shown: "Title · Company", falling back to [name]. */
+    val displayName: String get() = identityLabel(jobTitle, company).ifBlank { name }
+
+    /** Copy with a new title/company; [name] is kept in sync so every screen shows the label. */
+    fun withIdentity(title: String, company: String): Job {
+        val t = title.trim().take(60); val c = company.trim().take(60)
+        return copy(jobTitle = t, company = c, name = identityLabel(t, c).ifBlank { name })
+    }
+
     fun paySettings(): PaySettings = PaySettings(
         hourlyRate = hourlyRate,
         payFrequency = PayFrequency.WEEKLY,
@@ -89,6 +108,11 @@ data class Job(
         payslipFrequency = runCatching { PayFrequency.valueOf(payslipFrequency) }.getOrDefault(PayFrequency.WEEKLY),
         paydayValue = paydayValue.coerceIn(0, 31),
         cutOffValue = cutOffValue.coerceIn(0, 31),
+        paydayRule = runCatching { PaydayRule.valueOf(paydayRule) }.getOrDefault(PaydayRule.FIXED_DAY),
+        cutOffRule = runCatching { CutOffRule.valueOf(cutOffRule) }.getOrDefault(CutOffRule.FIXED_DATE),
+        cutOffDaysBefore = cutOffDaysBefore.coerceIn(0, 60),
+        cycleAnchorEpochDay = cycleAnchorEpochDay.coerceAtLeast(0L),
+        weekendAdjust = weekendAdjust,
         allowances = allowanceConfig()
     )
 
@@ -106,6 +130,8 @@ data class Job(
     /** Copy of this job with pay-slip and allowance fields taken from [s]. */
     fun withPayExtras(s: PaySettings): Job = copy(
         payslipFrequency = s.payslipFrequency.name, paydayValue = s.paydayValue, cutOffValue = s.cutOffValue,
+        paydayRule = s.paydayRule.name, cutOffRule = s.cutOffRule.name, cutOffDaysBefore = s.cutOffDaysBefore,
+        cycleAnchorEpochDay = s.cycleAnchorEpochDay, weekendAdjust = s.weekendAdjust,
         sundayEnabled = s.allowances.sunday.enabled, sundayMode = s.allowances.sunday.mode.name, sundayRate = s.allowances.sunday.rate,
         nightEnabled = s.allowances.night.enabled, nightMode = s.allowances.night.mode.name, nightRate = s.allowances.night.rate,
         nightStartHour = s.allowances.nightStartHour, nightEndHour = s.allowances.nightEndHour,
@@ -136,6 +162,9 @@ data class Job(
     }
 
     companion object {
+        fun identityLabel(title: String, company: String): String =
+            listOf(title.trim(), company.trim()).filter { it.isNotEmpty() }.joinToString(" · ")
+
         fun scheduleToCsv(schedule: WeeklySchedule) = schedule.hours.joinToString(",")
 
         /** Build a Job row from a name + settings + schedule (single-week pattern). */

@@ -14,10 +14,18 @@ enum class PensionScheme {
     NONE
 }
 
-enum class PayFrequency(val periodsPerYear: Int) {
-    WEEKLY(52),
-    MONTHLY(12)
+enum class PayFrequency(val periodsPerYear: Int, val label: String, val cycleDays: Int) {
+    WEEKLY(52, "Weekly", 7),
+    FORTNIGHTLY(26, "Bi-weekly (fortnightly)", 14),
+    FOUR_WEEKLY(13, "Every 4 weeks", 28),
+    MONTHLY(12, "Monthly", 0)
 }
+
+/** How a monthly payday is chosen. */
+enum class PaydayRule { FIXED_DAY, LAST_WORKING_DAY }
+
+/** How the payroll cut-off is chosen: a fixed weekday / day of month, or N days before payday. */
+enum class CutOffRule { FIXED_DATE, DAYS_BEFORE_PAYDAY }
 
 /** UK student loan repayment plan. Rates/thresholds live on [TaxYearConfig]. */
 enum class StudentLoanPlan { NONE, PLAN_1, PLAN_2, PLAN_4, PLAN_5 }
@@ -189,6 +197,14 @@ data class PaySettings(
     val paydayValue: Int = 0,
     /** Payroll cut-off: weekday 1–7 (weekly) or day of month (monthly). 0 = default. */
     val cutOffValue: Int = 0,
+    val paydayRule: PaydayRule = PaydayRule.FIXED_DAY,
+    val cutOffRule: CutOffRule = CutOffRule.FIXED_DATE,
+    /** For [CutOffRule.DAYS_BEFORE_PAYDAY]: 0 = cut-off on payday, 7 = a week before, 14 = two weeks before… */
+    val cutOffDaysBefore: Int = 0,
+    /** A known payday (epoch-day) that fixes the cycle for fortnightly / 4-weekly pay. 0 = default. */
+    val cycleAnchorEpochDay: Long = 0L,
+    /** Monthly: a payday on a weekend is paid on the previous Friday. */
+    val weekendAdjust: Boolean = true,
     /** Optional Sunday / night / custom allowances. All off by default. */
     val allowances: AllowanceConfig = AllowanceConfig()
 )
