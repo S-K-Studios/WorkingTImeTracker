@@ -30,7 +30,9 @@ data class PayslipConfig(
     val cutOffRule: CutOffRule = CutOffRule.FIXED_DATE,
     val cutOffDaysBefore: Int = 0,
     val cycleAnchorEpochDay: Long = 0L,
-    val weekendAdjust: Boolean = true
+    val weekendAdjust: Boolean = true,
+    val bankHolidayRegion: com.worktracker.pay.UkNation = com.worktracker.pay.UkNation.ENGLAND_WALES,
+    val skipBankHolidays: Boolean = true
 ) {
     val monthly: Boolean get() = frequency == PayFrequency.MONTHLY
 
@@ -75,7 +77,8 @@ data class PayslipConfig(
 }
 
 fun PaySettings.payslipConfig() = PayslipConfig(
-    payslipFrequency, paydayValue, cutOffValue, paydayRule, cutOffRule, cutOffDaysBefore, cycleAnchorEpochDay, weekendAdjust
+    payslipFrequency, paydayValue, cutOffValue, paydayRule, cutOffRule, cutOffDaysBefore, cycleAnchorEpochDay, weekendAdjust,
+    bankHolidayRegion, paydaySkipBankHolidays
 )
 
 /** One payslip period: [start]..[endInclusive] of worked days, paid on [payDate]. */
@@ -109,14 +112,13 @@ object PayPeriods {
 
     private fun monthlyPayday(ym: YearMonth, cfg: PayslipConfig): LocalDate {
         if (cfg.paydayRule == PaydayRule.LAST_WORKING_DAY) {
-            var d = ym.atEndOfMonth()
-            while (isWeekend(d)) d = d.minusDays(1)
-            return d
+            return BankHolidays.onOrBeforeWorkingDay(ym.atEndOfMonth(), cfg.bankHolidayRegion, cfg.skipBankHolidays)
         }
         var d = clamp(ym, cfg.payday)
-        if (cfg.weekendAdjust) {
-            if (d.dayOfWeek == DayOfWeek.SATURDAY) d = d.minusDays(1)
-            else if (d.dayOfWeek == DayOfWeek.SUNDAY) d = d.minusDays(2)
+        val onWeekend = isWeekend(d)
+        val onBankHoliday = cfg.skipBankHolidays && BankHolidays.isBankHoliday(d, cfg.bankHolidayRegion)
+        if ((cfg.weekendAdjust && onWeekend) || onBankHoliday) {
+            d = BankHolidays.onOrBeforeWorkingDay(d, cfg.bankHolidayRegion, cfg.skipBankHolidays)
         }
         return d
     }
@@ -152,13 +154,23 @@ object PayPeriods {
         error("no pay period found") // unreachable: offsets are capped at 60 days
     }
 
+    /**
+     * Cut-off for the pay run of month [ym]. A fixed cut-off date is measured from the nominal
+     * payday (before any weekend / bank-holiday shift), so moving a payday earlier never drags the
+     * pay periods with it; an "N days before payday" cut-off follows the actual payday.
+     */
+    private fun monthlyCutOff(ym: YearMonth, cfg: PayslipConfig): LocalDate {
+        val nominal = if (cfg.paydayRule == PaydayRule.LAST_WORKING_DAY) ym.atEndOfMonth() else clamp(ym, cfg.payday)
+        return cutOffFor(if (cfg.cutOffRule == CutOffRule.DAYS_BEFORE_PAYDAY) monthlyPayday(ym, cfg) else nominal, cfg)
+    }
+
     private fun monthlyPeriod(d: LocalDate, cfg: PayslipConfig): PayslipPeriod {
         var ym = YearMonth.from(d).minusMonths(3)
         repeat(12) {
             val payday = monthlyPayday(ym, cfg)
-            val end = cutOffFor(payday, cfg)
+            val end = monthlyCutOff(ym, cfg)
             if (!end.isBefore(d)) {
-                val prevEnd = cutOffFor(monthlyPayday(ym.minusMonths(1), cfg), cfg)
+                val prevEnd = monthlyCutOff(ym.minusMonths(1), cfg)
                 return PayslipPeriod(prevEnd.plusDays(1).toEpochDay(), end.toEpochDay(), payday.toEpochDay())
             }
             ym = ym.plusMonths(1)

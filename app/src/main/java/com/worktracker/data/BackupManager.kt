@@ -51,6 +51,8 @@ object BackupManager {
                     put("paydayRule", j.paydayRule); put("cutOffRule", j.cutOffRule); put("cutOffDaysBefore", j.cutOffDaysBefore)
                     put("cycleAnchorEpochDay", j.cycleAnchorEpochDay); put("weekendAdjust", j.weekendAdjust)
                     put("jobTitle", j.jobTitle); put("company", j.company)
+                    put("bankHolidayRegion", j.bankHolidayRegion); put("paydaySkipBankHolidays", j.paydaySkipBankHolidays)
+                    put("showTakeHome", j.showTakeHome); put("employeeNiEnabled", j.employeeNiEnabled); put("employeeNiRate", j.employeeNiRate)
                 })
             }
         })
@@ -132,7 +134,12 @@ object BackupManager {
                     cycleAnchorEpochDay = o.optLong("cycleAnchorEpochDay", d.cycleAnchorEpochDay).coerceAtLeast(0L),
                     weekendAdjust = o.optBoolean("weekendAdjust", d.weekendAdjust),
                     jobTitle = o.optString("jobTitle", d.jobTitle),
-                    company = o.optString("company", d.company)
+                    company = o.optString("company", d.company),
+                    bankHolidayRegion = o.optString("bankHolidayRegion", d.bankHolidayRegion),
+                    paydaySkipBankHolidays = o.optBoolean("paydaySkipBankHolidays", d.paydaySkipBankHolidays),
+                    showTakeHome = o.optBoolean("showTakeHome", d.showTakeHome),
+                    employeeNiEnabled = o.optBoolean("employeeNiEnabled", d.employeeNiEnabled),
+                    employeeNiRate = o.optDouble("employeeNiRate", d.employeeNiRate)
                 ))
             }
         }

@@ -15,3 +15,6 @@ One or two lines per resolved bug: root cause + fix.
 - Material3 `showSnackbar` with an `actionLabel` defaults to `Indefinite` — pass `SnackbarDuration.Short` and dismiss `currentSnackbarData` first, or the Undo bar lingers across tabs.
 - `AnimatedSection` removes its content when collapsed, so state inside a section (text fields, scroll) resets on collapse; keep state in the caller.
 - Emulator (Pixel_6a, 2 GB RAM): "not enough space" on install → `adb uninstall` + `pm trim-caches 3G`; flipping `cmd uimode night` can trigger repeated ANR dialogs; the emulator may also have other projects' apps installed that grab focus — check `dumpsys window | grep mCurrentFocus` before screenshotting.
+- Another Claude session (Simran Time App) drives the same single Pixel_6a AVD: it relaunches its app, and a plain `emu kill` ends both sessions' emulator. Start with `-read-only` and check `dumpsys window | grep mCurrentFocus` before tapping; taps may otherwise land in the other app.
+- `perl -pi` replacement strings interpolate `@Composable` as an empty array (`buildList< () -> Unit>`); use the Edit tool or escape `\@`.
+- Fixed cut-off dates must be measured from the NOMINAL monthly payday, not the bank-holiday-shifted one, or a payday shifted earlier than the cut-off day flips pay periods (see `PayPeriods.monthlyCutOff`).

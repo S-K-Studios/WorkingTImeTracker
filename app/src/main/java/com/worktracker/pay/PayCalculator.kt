@@ -42,7 +42,7 @@ object PayCalculator {
         val niablePay = niablePayFor(gross, pension, settings)
 
         val incomeTax = incomeTaxForPeriod(taxablePay, periods, settings.taxCode, config)
-        val ni = niForPeriod(niablePay, periods, config)
+        val ni = niForPeriod(niablePay, periods, config, settings)
         val studentLoan = studentLoanForPeriod(niablePay, periods, settings, config)
 
         return PayBreakdown(
@@ -81,7 +81,7 @@ object PayCalculator {
         val taxDueNow = cumulativeAnnualTaxDueToDate(cumulativeTaxablePayToDate, weekNumber, settings.taxCode, config)
         val incomeTax = taxDueNow - taxDuePrev
 
-        val ni = niForPeriod(niablePay, periods, config)
+        val ni = niForPeriod(niablePay, periods, config, settings)
         val studentLoan = studentLoanForPeriod(niablePay, periods, settings, config)
 
         return PayBreakdown(
@@ -223,14 +223,15 @@ object PayCalculator {
 
     // --- National Insurance (per period, not cumulative) ---
 
-    private fun niForPeriod(niablePay: Double, periods: Int, config: TaxYearConfig): Double {
-        if (niablePay <= 0.0) return 0.0
+    private fun niForPeriod(niablePay: Double, periods: Int, config: TaxYearConfig, settings: PaySettings): Double {
+        if (niablePay <= 0.0 || !settings.employeeNiEnabled) return 0.0
+        val mainRate = if (settings.employeeNiRate > 0.0) settings.employeeNiRate / 100.0 else config.niMainRate
         val pt = config.niPrimaryThreshold / periods
         val uel = config.niUpperEarningsLimit / periods
 
         var ni = 0.0
         if (niablePay > pt) {
-            ni += (min(niablePay, uel) - pt) * config.niMainRate
+            ni += (min(niablePay, uel) - pt) * mainRate
         }
         if (niablePay > uel) {
             ni += (niablePay - uel) * config.niAdditionalRate

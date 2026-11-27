@@ -54,9 +54,11 @@ fun PayslipSettingsSection(vm: AppViewModel) {
             null
         }
     }
+    val estimate = summary?.let { com.worktracker.domain.TakeHome.estimate(it.estimatedGross, settings, configSet.forEpochDay(period.start)) }
     InsetGroup(
         header = "Payslip · ${Format.shortDay(period.start)} – ${Format.shortDay(period.endInclusive)}",
-        footer = "Confirmed shifts only, before tax and deductions. Paid ${Format.day(period.payDate)}.",
+        footer = "Confirmed shifts only. Estimated gross includes allowances. Paid ${Format.day(period.payDate)}." +
+            (if (estimate != null) " " + com.worktracker.domain.TakeHome.DISCLAIMER else ""),
         rows = buildList<@Composable () -> Unit> {
             add { NavRow("Earlier period", showChevron = false, onClick = { offset-- }) }
             add { ValueRow("Days in period", "${period.days}") }
@@ -72,6 +74,14 @@ fun PayslipSettingsSection(vm: AppViewModel) {
                 if (summary.adHocPay > 0) add { ValueRow("Ad-hoc extras", Format.money(summary.adHocPay)) }
                 add { ValueRow("Allowances total", Format.money(summary.allowances)) }
                 add { ValueRow("Estimated gross", Format.money(summary.estimatedGross), bold = true) }
+                add { SwitchRow("Show Estimated Take-Home", settings.showTakeHome, subtitle = "Optional estimate of tax, NI and pension") { vm.updateCurrentJobSettings(settings.copy(showTakeHome = it)) } }
+                if (estimate != null) {
+                    add { ValueRow("Income Tax (est.)", "− " + Format.money(estimate.incomeTax)) }
+                    add { ValueRow("National Insurance (est.)", "− " + Format.money(estimate.nationalInsurance)) }
+                    add { ValueRow("Pension", "− " + Format.money(estimate.pension)) }
+                    if (estimate.studentLoan > 0.0) add { ValueRow("Student loan (est.)", "− " + Format.money(estimate.studentLoan)) }
+                    add { ValueRow("Estimated take-home", Format.money(estimate.takeHome), bold = true) }
+                }
             }
             add { NavRow("Later period", showChevron = false, onClick = { offset++ }) }
         }

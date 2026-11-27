@@ -75,7 +75,13 @@ data class Job(
     val weekendAdjust: Boolean = true,
     /** Separate job title and employer; [name] always holds the combined display label. */
     val jobTitle: String = "",
-    val company: String = ""
+    val company: String = "",
+    /** [UkNation] name for badges and payday shifting; England & Wales by default. */
+    val bankHolidayRegion: String = UkNation.ENGLAND_WALES.name,
+    val paydaySkipBankHolidays: Boolean = true,
+    val showTakeHome: Boolean = true,
+    val employeeNiEnabled: Boolean = true,
+    val employeeNiRate: Double = 0.0
 ) {
     /** Label used everywhere a job is shown: "Title · Company", falling back to [name]. */
     val displayName: String get() = identityLabel(jobTitle, company).ifBlank { name }
@@ -113,6 +119,11 @@ data class Job(
         cutOffDaysBefore = cutOffDaysBefore.coerceIn(0, 60),
         cycleAnchorEpochDay = cycleAnchorEpochDay.coerceAtLeast(0L),
         weekendAdjust = weekendAdjust,
+        bankHolidayRegion = runCatching { UkNation.valueOf(bankHolidayRegion) }.getOrDefault(UkNation.ENGLAND_WALES),
+        paydaySkipBankHolidays = paydaySkipBankHolidays,
+        showTakeHome = showTakeHome,
+        employeeNiEnabled = employeeNiEnabled,
+        employeeNiRate = employeeNiRate.takeIf { it.isFinite() }?.coerceIn(0.0, 100.0) ?: 0.0,
         allowances = allowanceConfig()
     )
 
@@ -132,6 +143,8 @@ data class Job(
         payslipFrequency = s.payslipFrequency.name, paydayValue = s.paydayValue, cutOffValue = s.cutOffValue,
         paydayRule = s.paydayRule.name, cutOffRule = s.cutOffRule.name, cutOffDaysBefore = s.cutOffDaysBefore,
         cycleAnchorEpochDay = s.cycleAnchorEpochDay, weekendAdjust = s.weekendAdjust,
+        bankHolidayRegion = s.bankHolidayRegion.name, paydaySkipBankHolidays = s.paydaySkipBankHolidays,
+        showTakeHome = s.showTakeHome, employeeNiEnabled = s.employeeNiEnabled, employeeNiRate = s.employeeNiRate,
         sundayEnabled = s.allowances.sunday.enabled, sundayMode = s.allowances.sunday.mode.name, sundayRate = s.allowances.sunday.rate,
         nightEnabled = s.allowances.night.enabled, nightMode = s.allowances.night.mode.name, nightRate = s.allowances.night.rate,
         nightStartHour = s.allowances.nightStartHour, nightEndHour = s.allowances.nightEndHour,

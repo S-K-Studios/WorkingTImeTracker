@@ -151,7 +151,8 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
                             onConfirm = {
                                 haptics.confirm()
                                 vm.upsert(DayRecord(currentJobId, cell.epochDay, RecordType.WORKED.name, cell.expectedHours, confirmed = true))
-                            }
+                            },
+                            bankHoliday = com.worktracker.domain.BankHolidays.nameOf(cell.epochDay, settings.bankHolidayRegion)
                         )
                     }
                 }
@@ -159,7 +160,7 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         }
 
         // …then the financial overview below.
-        SummarySection(header = "Financial overview", footer = null, s = summary)
+        SummarySection(header = "Financial overview", footer = null, s = summary, showTakeHome = settings.showTakeHome)
 
         SectionHeader("Export")
         ContentPadding {

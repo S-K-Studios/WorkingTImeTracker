@@ -205,6 +205,15 @@ data class PaySettings(
     val cycleAnchorEpochDay: Long = 0L,
     /** Monthly: a payday on a weekend is paid on the previous Friday. */
     val weekendAdjust: Boolean = true,
+    /** Region whose bank holidays are badged and used for payday shifting. Default England & Wales. */
+    val bankHolidayRegion: UkNation = UkNation.ENGLAND_WALES,
+    /** Monthly paydays that land on a bank holiday are paid on the preceding working day. */
+    val paydaySkipBankHolidays: Boolean = true,
+    /** Show the optional estimated take-home figures (Gross + allowances is always shown). */
+    val showTakeHome: Boolean = true,
+    val employeeNiEnabled: Boolean = true,
+    /** Employee NI main rate override in percent; 0 = use the tax-year rate (8% in 2026/27). */
+    val employeeNiRate: Double = 0.0,
     /** Optional Sunday / night / custom allowances. All off by default. */
     val allowances: AllowanceConfig = AllowanceConfig()
 )

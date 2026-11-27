@@ -84,7 +84,9 @@ fun TodayHeroCard(
     rate: Double,
     netRatio: Double?,
     onPrimary: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    /** Adds this many overtime minutes to today (null hides the +30m / +1h chips). */
+    onOvertime: ((Int) -> Unit)? = null
 ) {
     val ios = LocalIos.current
     val (statusText, statusColor) = statusFor(cell)
@@ -97,7 +99,7 @@ fun TodayHeroCard(
     val gross = payable * rate
     val canConfirm = cell.status == DayStatus.WORKED_PENDING && cell.expectedHours > 0.0
     val actionLabel = when {
-        canConfirm -> "Confirm ${Format.hours(cell.expectedHours)}"
+        canConfirm -> "Log Today's Pattern · ${Format.hours(cell.expectedHours)}"
         cell.status == DayStatus.REST -> "Add shift"
         else -> "Edit shift"
     }
@@ -138,6 +140,10 @@ fun TodayHeroCard(
             Text(actionLabel, style = MaterialTheme.typography.labelLarge,
                 color = if (canConfirm) ios.onAccent else ios.label)
         }
+        if (onOvertime != null) {
+            Spacer(Modifier.height(10.dp))
+            OvertimeChips(onOvertime)
+        }
         if (canConfirm) {
             Text(
                 "Change hours",
@@ -152,29 +158,64 @@ fun TodayHeroCard(
 
 /** Headline pay card for a period: take-home up front, then Gross / Tax / NI side by side. */
 @Composable
-fun PeriodSummaryCard(header: String, s: PeriodSummary) {
+fun PeriodSummaryCard(
+    header: String,
+    s: PeriodSummary,
+    showTakeHome: Boolean = true,
+    onToggleTakeHome: (() -> Unit)? = null
+) {
     val ios = LocalIos.current
     SectionHeader(header)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             .clip(CardShape).background(ios.card).border(0.5.dp, ios.separator, CardShape).animateContentSize().padding(18.dp)
     ) {
-        Text("Take-home", style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
-        Text(Format.money(s.takeHome), style = FigureStyle, color = ios.label)
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Figure("Gross", Format.money(s.gross), ios.label, Modifier.weight(1f))
-            Figure("Tax", "− " + Format.money(s.incomeTax), ios.red, Modifier.weight(1f))
-            Figure("NI", "− " + Format.money(s.nationalInsurance), ios.red, Modifier.weight(1f))
+        if (!showTakeHome) {
+            // Gross pay + allowances is always the authoritative headline.
+            Text("Gross pay · incl. allowances", style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+            Text(Format.money(s.gross), style = FigureStyle, color = ios.label)
+            if (s.allowances > 0.0) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Figure("Base pay", Format.money(s.gross - s.allowances - s.ssp), ios.label, Modifier.weight(1f))
+                    Figure("Allowances", Format.money(s.allowances), ios.label, Modifier.weight(1f))
+                }
+            }
+        } else {
+            Text("Gross pay · incl. allowances", style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+            Text(Format.money(s.gross), style = FigureStyle, color = ios.label)
+            Spacer(Modifier.height(14.dp))
+            Text("Estimated take-home", style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+            Text(Format.money(s.takeHome), style = MaterialTheme.typography.titleLarge, color = ios.blue)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Figure("Tax (est.)", "− " + Format.money(s.incomeTax), ios.red, Modifier.weight(1f))
+                Figure("NI (est.)", "− " + Format.money(s.nationalInsurance), ios.red, Modifier.weight(1f))
+                Figure("Pension", "− " + Format.money(s.pension), ios.red, Modifier.weight(1f))
+            }
         }
-        val other = s.pension + s.studentLoan
-        if (other > 0.0) {
+        if (showTakeHome && s.studentLoan > 0.0) {
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text("Pension & student loan", style = MaterialTheme.typography.bodySmall,
+                Text("Student loan (est.)", style = MaterialTheme.typography.bodySmall,
                     color = ios.secondaryLabel, modifier = Modifier.weight(1f))
-                Text("− " + Format.money(other), style = MaterialTheme.typography.bodySmall, color = ios.red)
+                Text("− " + Format.money(s.studentLoan), style = MaterialTheme.typography.bodySmall, color = ios.red)
             }
+        }
+        if (onToggleTakeHome != null) {
+            Text(
+                if (showTakeHome) "Hide estimated take-home" else "Show estimated take-home",
+                style = MaterialTheme.typography.bodyMedium, color = ios.blue, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onToggleTakeHome)
+                    .padding(top = 12.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start
+            )
+        }
+        if (showTakeHome) {
+            Text(
+                "Estimate — not an official HMRC or payroll figure.",
+                style = MaterialTheme.typography.bodySmall, color = ios.tertiaryLabel
+            )
         }
     }
 }

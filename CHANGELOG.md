@@ -3,6 +3,19 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
+## 1.9.0.0.0 — 2026-11-27 — UK bank holidays, optional take-home, Home quick-log (versionCode 11)
+
+### Added
+- Offline UK bank-holiday calendar (England & Wales default, Scotland, Northern Ireland; rule-based, tested 2026–2035) with weekend/Christmas/New Year substitution; region selector in Settings > Pay > Bank holidays.
+- Monthly paydays and "last working day" move to the preceding working day past weekends and (option "Pay before bank holidays", on by default) bank holidays. Fixed cut-off dates are measured from the nominal payday so periods stay stable.
+- Bank Holiday badge + holiday name on schedule/history days; Bank holiday × uplift sits with the region setting.
+- Optional Estimated Take-Home: "Show Estimated Take-Home" toggle (Settings and on the Home payslip card), employee NI toggle and rate override, per-job tax code and pension %; gross pay incl. allowances stays the headline; estimates labelled and disclaimed. Payslip summary in Settings shows the per-period estimate.
+- Home: "Log Today's Pattern" one-tap action and +30m / +1h overtime chips (48dp) with Undo and haptics; rest days get an ad-hoc worked entry.
+- Room schema v12 (additive `MIGRATION_11_12`); backup/restore carries the new fields.
+
+### Tests
+- `UkBankHolidayPaydayTest`, `TakeHomeEstimateTest`, `QuickLogTest`.
+
 ## 1.8.0.0.0 — 2026-11-27 — UI/UX refinement: calm surfaces, motion, empty states, cut-off pill (versionCode 10)
 
 ### Added

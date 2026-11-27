@@ -360,6 +360,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
     var ageBand by remember { mutableStateOf(settings.ageBand) }
     var taxBasis by remember { mutableStateOf(settings.taxBasis) }
     var bankHolidayNation by remember { mutableStateOf(settings.bankHolidayNation) }
+    var niRate by remember { mutableStateOf(if (settings.employeeNiRate > 0.0) Format.plain(settings.employeeNiRate) else "") }
 
     fun save() = onSave(settings.copy(
         hourlyRate = rate.toDoubleOrNull() ?: settings.hourlyRate,
@@ -374,7 +375,8 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
         studentLoanPlan = slPlan,
         hasPostgradLoan = postgrad,
         ageBand = ageBand,
-        taxBasis = taxBasis
+        taxBasis = taxBasis,
+        employeeNiRate = niRate.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
     ))
 
     InsetGroup(
@@ -397,11 +399,42 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
         )
     )
     InsetGroup(
-        footer = "Premium multipliers for scheduled Saturday/Sunday hours and bank holiday days. " +
+        footer = "Premium multiplier for scheduled Saturday/Sunday hours, alongside the Sunday and night allowances. " +
             "Overtime beyond your scheduled hours always uses the Overtime × rate, not these.",
         rows = listOf(
-            { InlineFieldRow("Weekend ×", weekendMult, KeyboardType.Decimal) { weekendMult = num(it); save() } },
-            { InlineFieldRow("Bank holiday ×", bankHolMult, KeyboardType.Decimal) { bankHolMult = num(it); save() } }
+            { InlineFieldRow("Weekend ×", weekendMult, KeyboardType.Decimal) { weekendMult = num(it); save() } }
+        )
+    )
+    InsetGroup(
+        header = "Bank holidays",
+        footer = "Region used for the Bank Holiday badge on your schedule and history, and for paydays that " +
+            "fall on a bank holiday. Calendar covers 2026–2035 and works offline. Bank holiday × is the rate " +
+            "uplift for bank holiday days (1 = no uplift).",
+        rows = buildList<@Composable () -> Unit> {
+            com.worktracker.pay.UkNation.entries.forEach { n ->
+                add { SelectionRow(n.label, settings.bankHolidayRegion == n,
+                    subtitle = if (n == com.worktracker.pay.UkNation.ENGLAND_WALES) "Default" else null) {
+                    onSave(settings.copy(bankHolidayRegion = n))
+                } }
+            }
+            add { SwitchRow("Pay before bank holidays", settings.paydaySkipBankHolidays,
+                subtitle = "Monthly paydays and last working day move earlier past bank holidays as well as weekends") {
+                onSave(settings.copy(paydaySkipBankHolidays = it))
+            } }
+            add { InlineFieldRow("Bank holiday ×", bankHolMult, KeyboardType.Decimal) { bankHolMult = num(it); save() } }
+        }
+    )
+    InsetGroup(
+        header = "Estimated take-home",
+        footer = "Optional. Gross pay including allowances always stays the main figure; this adds an " +
+            "estimate of Income Tax, employee NI and pension. Estimate only — never an official HMRC or " +
+            "payroll figure. NI rate: leave blank for the standard rate.",
+        rows = listOf(
+            { SwitchRow("Show Estimated Take-Home", settings.showTakeHome,
+                subtitle = "Uses your tax code, NI and pension % for this job") { onSave(settings.copy(showTakeHome = it)) } },
+            { SwitchRow("Employee National Insurance", settings.employeeNiEnabled,
+                subtitle = "Turn off if you don't pay Class 1 NI") { onSave(settings.copy(employeeNiEnabled = it)) } },
+            { InlineFieldRow("NI rate (%)", niRate, KeyboardType.Decimal) { niRate = num(it); save() } }
         )
     )
     InsetGroup(

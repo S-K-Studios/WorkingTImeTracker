@@ -3,69 +3,112 @@ package com.worktracker.domain
 import com.worktracker.pay.UkNation
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * UK bank holidays, computed from well-known rules rather than a lookup table so this never
- * goes stale: fixed calendar dates (with the standard "moved to Monday" substitution when they
- * fall on a weekend), "Nth weekday of month" dates, and Easter-derived dates (via the anonymous
- * Gregorian algorithm for the Easter Sunday date). These are the same rules gov.uk uses.
+ * UK bank holidays, computed offline from the same rules gov.uk publishes rather than a lookup
+ * table, so there is nothing to go stale: fixed dates with weekend substitution, "Nth weekday of
+ * month" dates, and Easter-derived dates (anonymous Gregorian algorithm). The bundled, tested
+ * range is [SUPPORTED_YEARS] (2026–2035); years outside it still use the same rules but are not
+ * covered by the unit tests. One-off royal holidays are not predictable and are not included.
  */
 object BankHolidays {
 
+    /** Calendar years the bundled calendar is verified for. */
+    val SUPPORTED_YEARS: IntRange = 2026..2035
+
+    private val cache = ConcurrentHashMap<Pair<Int, UkNation>, Map<LocalDate, String>>()
+
     /** All bank holidays falling within the UK tax year starting 6 April [taxYearStart]. */
     fun forTaxYear(taxYearStart: Int, nation: UkNation): List<LocalDate> {
-        val thisCalendarYear = forCalendarYear(taxYearStart, nation)
-        val nextCalendarYear = forCalendarYear(taxYearStart + 1, nation)
         val start = LocalDate.of(taxYearStart, 4, 6)
         val end = LocalDate.of(taxYearStart + 1, 4, 6) // exclusive
-        return (thisCalendarYear + nextCalendarYear).filter { it >= start && it < end }.sorted()
+        return (forCalendarYear(taxYearStart, nation) + forCalendarYear(taxYearStart + 1, nation))
+            .filter { it >= start && it < end }.sorted()
     }
 
-    private fun forCalendarYear(year: Int, nation: UkNation): List<LocalDate> {
-        val easterSunday = easterSunday(year)
-        val goodFriday = easterSunday.minusDays(2)
-        val easterMonday = easterSunday.plusDays(1)
+    /** Bank holidays in a calendar year, sorted. */
+    fun forCalendarYear(year: Int, nation: UkNation): List<LocalDate> = named(year, nation).keys.sorted()
 
-        val dates = mutableListOf<LocalDate>()
-        dates += movedToMonday(LocalDate.of(year, 1, 1)) // New Year's Day
-        dates += goodFriday
-        dates += nthWeekdayOfMonth(year, 5, DayOfWeek.MONDAY, 1) // Early May bank holiday
-        dates += lastWeekdayOfMonth(year, 5, DayOfWeek.MONDAY) // Spring bank holiday
-        dates += movedToMonday(LocalDate.of(year, 12, 25)) // Christmas Day
-        dates += boxingDay(year)
+    /** Holiday name for [date] in [nation] (e.g. "Good Friday"), or null when it is not one. */
+    fun nameOf(date: LocalDate, nation: UkNation): String? = named(date.year, nation)[date]
+
+    fun nameOf(epochDay: Long, nation: UkNation): String? = nameOf(LocalDate.ofEpochDay(epochDay), nation)
+
+    fun isBankHoliday(date: LocalDate, nation: UkNation): Boolean = nameOf(date, nation) != null
+
+    fun isBankHoliday(epochDay: Long, nation: UkNation): Boolean = nameOf(epochDay, nation) != null
+
+    private fun isWeekend(d: LocalDate) = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY
+
+    /** A working day is a weekday and, when [skipBankHolidays], not a bank holiday. */
+    fun isWorkingDay(date: LocalDate, nation: UkNation, skipBankHolidays: Boolean): Boolean =
+        !isWeekend(date) && !(skipBankHolidays && isBankHoliday(date, nation))
+
+    /** [date] itself if it is a working day, otherwise the closest earlier working day. */
+    fun onOrBeforeWorkingDay(date: LocalDate, nation: UkNation, skipBankHolidays: Boolean): LocalDate {
+        var d = date
+        repeat(14) { if (isWorkingDay(d, nation, skipBankHolidays)) return d else d = d.minusDays(1) }
+        return d
+    }
+
+    private fun named(year: Int, nation: UkNation): Map<LocalDate, String> =
+        cache.getOrPut(year to nation) { build(year, nation) }
+
+    private fun build(year: Int, nation: UkNation): Map<LocalDate, String> {
+        val easterSunday = easterSunday(year)
+        val out = linkedMapOf<LocalDate, String>()
+        fun add(date: LocalDate, name: String) { out[date] = name }
+
+        // New Year (and Scotland's 2 January) substitute forward without colliding.
+        val newYear = if (nation == UkNation.SCOTLAND)
+            substitute(listOf(LocalDate.of(year, 1, 1) to "New Year's Day", LocalDate.of(year, 1, 2) to "2 January"))
+        else substitute(listOf(LocalDate.of(year, 1, 1) to "New Year's Day"))
+        newYear.forEach { (d, n) -> add(d, n) }
+
+        add(easterSunday.minusDays(2), "Good Friday")
+        add(nthWeekdayOfMonth(year, 5, DayOfWeek.MONDAY, 1), "Early May bank holiday")
+        add(lastWeekdayOfMonth(year, 5, DayOfWeek.MONDAY), "Spring bank holiday")
+        substitute(listOf(LocalDate.of(year, 12, 25) to "Christmas Day", LocalDate.of(year, 12, 26) to "Boxing Day"))
+            .forEach { (d, n) -> add(d, n) }
 
         when (nation) {
             UkNation.ENGLAND_WALES -> {
-                dates += easterMonday
-                dates += lastWeekdayOfMonth(year, 8, DayOfWeek.MONDAY) // Summer bank holiday
+                add(easterSunday.plusDays(1), "Easter Monday")
+                add(lastWeekdayOfMonth(year, 8, DayOfWeek.MONDAY), "Summer bank holiday")
             }
             UkNation.SCOTLAND -> {
-                dates += movedToMonday(LocalDate.of(year, 1, 2)) // 2 January
-                dates += nthWeekdayOfMonth(year, 8, DayOfWeek.MONDAY, 1) // Summer bank holiday (early)
-                dates += movedToMonday(LocalDate.of(year, 11, 30)) // St Andrew's Day
+                add(nthWeekdayOfMonth(year, 8, DayOfWeek.MONDAY, 1), "Summer bank holiday")
+                substitute(listOf(LocalDate.of(year, 11, 30) to "St Andrew's Day")).forEach { (d, n) -> add(d, n) }
             }
             UkNation.NORTHERN_IRELAND -> {
-                dates += movedToMonday(LocalDate.of(year, 3, 17)) // St Patrick's Day
-                dates += easterMonday
-                dates += movedToMonday(LocalDate.of(year, 7, 12)) // Battle of the Boyne
-                dates += lastWeekdayOfMonth(year, 8, DayOfWeek.MONDAY) // Summer bank holiday
+                substitute(listOf(LocalDate.of(year, 3, 17) to "St Patrick's Day")).forEach { (d, n) -> add(d, n) }
+                add(easterSunday.plusDays(1), "Easter Monday")
+                substitute(listOf(LocalDate.of(year, 7, 12) to "Battle of the Boyne")).forEach { (d, n) -> add(d, n) }
+                add(lastWeekdayOfMonth(year, 8, DayOfWeek.MONDAY), "Summer bank holiday")
             }
         }
-        return dates
+        return out
     }
 
-    /** Christmas Day's weekend substitution can push Boxing Day to the 27th or 28th too. */
-    private fun boxingDay(year: Int): LocalDate =
-        when (LocalDate.of(year, 12, 25).dayOfWeek) {
-            DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY -> LocalDate.of(year, 12, 28)
-            else -> LocalDate.of(year, 12, 26)
+    /**
+     * Weekend substitution: a holiday on a Saturday or Sunday moves to the next weekday that is
+     * not already taken by another holiday in the group (so Christmas + Boxing Day on a weekend
+     * become the next two weekdays, and Scotland's 1 + 2 January never collide).
+     */
+    internal fun substitute(group: List<Pair<LocalDate, String>>): List<Pair<LocalDate, String>> {
+        val taken = mutableSetOf<LocalDate>()
+        // Dates that are already weekdays keep their day first, so a weekend date never steals it.
+        group.filter { !isWeekend(it.first) }.forEach { taken += it.first }
+        return group.map { (date, name) ->
+            if (!isWeekend(date)) date to name
+            else {
+                var d = date
+                while (isWeekend(d) || d in taken) d = d.plusDays(1)
+                taken += d
+                d to name
+            }
         }
-
-    /** Fixed-date holidays move to the following Monday if they fall on a Saturday or Sunday. */
-    private fun movedToMonday(date: LocalDate): LocalDate = when (date.dayOfWeek) {
-        DayOfWeek.SATURDAY -> date.plusDays(2)
-        DayOfWeek.SUNDAY -> date.plusDays(1)
-        else -> date
     }
 
     private fun nthWeekdayOfMonth(year: Int, month: Int, weekday: DayOfWeek, n: Int): LocalDate {

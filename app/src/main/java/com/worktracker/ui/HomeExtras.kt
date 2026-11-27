@@ -97,3 +97,27 @@ fun EmptyStateCard(
         }
     }
 }
+
+/** Compact 48dp quick-overtime chips: add 30 minutes or an hour to today in one tap. */
+@Composable
+fun OvertimeChips(onAdd: (minutes: Int) -> Unit) {
+    val ios = LocalIos.current
+    val haptics = rememberHaptics()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(30 to "+30m", 60 to "+1h").forEach { (minutes, label) ->
+            Row(
+                Modifier.weight(1f).heightIn(min = MinTouch)
+                    .clip(CardShape)
+                    .background(ios.field)
+                    .border(BorderStroke(0.5.dp, ios.separator), CardShape)
+                    .clickable { haptics.tick(); onAdd(minutes) },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = ios.blue, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(6.dp))
+                Text("overtime", style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+            }
+        }
+    }
+}

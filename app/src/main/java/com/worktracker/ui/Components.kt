@@ -98,7 +98,9 @@ fun DayRowContent(
     isToday: Boolean,
     rate: Double,
     onClick: () -> Unit,
-    onConfirm: (() -> Unit)? = null
+    onConfirm: (() -> Unit)? = null,
+    /** Name of the bank holiday on this date in the chosen region, shown as a subtle badge. */
+    bankHoliday: String? = null
 ) {
     val ios = LocalIos.current
     val (status, statusColor) = statusFor(cell)
@@ -116,7 +118,16 @@ fun DayRowContent(
                 style = MaterialTheme.typography.bodyLarge, color = ios.label, fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(3.dp))
-            StatusPill(status, statusColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusPill(status, statusColor)
+                if (bankHoliday != null && cell.status != DayStatus.BANK_HOLIDAY) {
+                    Spacer(Modifier.width(6.dp))
+                    StatusPill("Bank holiday", ios.purple)
+                }
+            }
+            if (bankHoliday != null) {
+                Text(bankHoliday, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
+            }
             if (cell.record?.note?.isNotBlank() == true) {
                 Text(cell.record.note, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
             }
@@ -139,7 +150,7 @@ fun DayRowContent(
 
 /** Pay summary as a grouped inset section. */
 @Composable
-fun SummarySection(header: String, footer: String?, s: PeriodSummary) {
+fun SummarySection(header: String, footer: String?, s: PeriodSummary, showTakeHome: Boolean = true) {
     val ios = LocalIos.current
     val rows = buildList<@Composable () -> Unit> {
         add { ValueRow("Expected", Format.hours(s.expectedHours)) }
@@ -155,27 +166,31 @@ fun SummarySection(header: String, footer: String?, s: PeriodSummary) {
         }
         add { ValueRow("Gross pay", Format.money(s.gross)) }
         if (s.ssp > 0.0) add { ValueRow("   including SSP", Format.money(s.ssp)) }
-        add { ValueRow("Income Tax", "− ${Format.money(s.incomeTax)}", valueColor = ios.red) }
-        add { ValueRow("National Insurance", "− ${Format.money(s.nationalInsurance)}", valueColor = ios.red) }
-        if (s.pension > 0.0) add { ValueRow("Pension", "− ${Format.money(s.pension)}", valueColor = ios.red) }
-        if (s.studentLoan > 0.0) add { ValueRow("Student loan", "− ${Format.money(s.studentLoan)}", valueColor = ios.red) }
-        add { ValueRow("Take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
+        if (showTakeHome) {
+            add { ValueRow("Income Tax (est.)", "− ${Format.money(s.incomeTax)}", valueColor = ios.red) }
+            add { ValueRow("National Insurance (est.)", "− ${Format.money(s.nationalInsurance)}", valueColor = ios.red) }
+            if (s.pension > 0.0) add { ValueRow("Pension", "− ${Format.money(s.pension)}", valueColor = ios.red) }
+            if (s.studentLoan > 0.0) add { ValueRow("Student loan (est.)", "− ${Format.money(s.studentLoan)}", valueColor = ios.red) }
+            add { ValueRow("Estimated take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
+        }
     }
     InsetGroup(header = header, footer = footer, rows = rows)
 }
 
 /** Compact tax-year-to-date earnings card. */
 @Composable
-fun TaxYearCard(s: PeriodSummary, taxYearLabel: String) {
+fun TaxYearCard(s: PeriodSummary, taxYearLabel: String, showTakeHome: Boolean = true) {
     val ios = LocalIos.current
     InsetGroup(
         header = "Tax year to date · $taxYearLabel",
-        rows = listOf(
-            { ValueRow("Worked", Format.hours(s.workedHours), valueColor = ios.green) },
-            { ValueRow("Gross pay", Format.money(s.gross)) },
-            { ValueRow("Deductions", "− ${Format.money(s.totalDeductions)}", valueColor = ios.red) },
-            { ValueRow("Take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
-        )
+        rows = buildList<@Composable () -> Unit> {
+            add { ValueRow("Worked", Format.hours(s.workedHours), valueColor = ios.green) }
+            add { ValueRow("Gross pay", Format.money(s.gross), bold = !showTakeHome) }
+            if (showTakeHome) {
+                add { ValueRow("Deductions (est.)", "− ${Format.money(s.totalDeductions)}", valueColor = ios.red) }
+                add { ValueRow("Estimated take-home", Format.money(s.takeHome), valueColor = ios.label, bold = true) }
+            }
+        }
     )
 }
 

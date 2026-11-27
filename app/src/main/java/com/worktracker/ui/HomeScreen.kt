@@ -96,13 +96,28 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit, onOpenPaySettings: () -
             TodayHeroCard(
                 cell = todayCell,
                 rate = SummaryEngine.rateFor(todayCell.record, settings),
-                netRatio = if (summary.gross > 0.0) summary.takeHome / summary.gross else null,
+                netRatio = if (settings.showTakeHome && summary.gross > 0.0) summary.takeHome / summary.gross else null,
                 onPrimary = {
-                    haptics.confirm()
-                    vm.upsert(DayRecord(currentJobId, today, RecordType.WORKED.name, todayCell.expectedHours, confirmed = true))
-                    showUndo("Confirmed ${Format.hours(todayCell.expectedHours)} for today") { vm.clearDay(today) }
+                    val logged = com.worktracker.domain.QuickLog.patternRecord(currentJobId, todayCell)
+                    if (logged != null) {
+                        haptics.confirm()
+                        vm.upsert(logged)
+                        showUndo("Logged today's pattern · ${Format.hours(logged.hours)}") { vm.clearDay(today) }
+                    }
                 },
-                onEdit = { onEdit(today) }
+                onEdit = { onEdit(today) },
+                onOvertime = if (com.worktracker.domain.QuickLog.overtimeAvailable(todayCell)) { minutes ->
+                    val previous = todayCell.record
+                    val updated = com.worktracker.domain.QuickLog.overtimeRecord(currentJobId, todayCell, minutes)
+                    if (updated != null) {
+                        haptics.confirm()
+                        vm.upsert(updated)
+                        val label = if (minutes % 60 == 0) "+${minutes / 60}h" else "+${minutes}m"
+                        showUndo("Added $label overtime · ${Format.hours(updated.hours)} today") {
+                            if (previous == null) vm.clearDay(today) else vm.upsert(previous)
+                        }
+                    }
+                } else null
             )
             Spacer(Modifier.height(6.dp))
         }
@@ -111,19 +126,26 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit, onOpenPaySettings: () -
             EmptyStateCard(
                 title = "No shifts logged yet",
                 body = if (todayCell?.status == DayStatus.WORKED_PENDING)
-                    "Your schedule is pre-filled. Confirm today above and your payslip estimate starts building."
+                    "Your schedule is pre-filled. Tap Log Today's Pattern above and your payslip estimate starts building."
                 else "Nothing is scheduled today. Add a shift and your payslip estimate starts building.",
                 actionLabel = if (todayCell?.status == DayStatus.WORKED_PENDING) null else "Add a shift",
                 onAction = if (todayCell?.status == DayStatus.WORKED_PENDING) null else ({ onEdit(today) })
             )
             Spacer(Modifier.height(6.dp))
         }
-        PeriodSummaryCard(header = range, s = summary)
-        SummarySection(header = "Breakdown", footer = "Tax, NI, holiday & sick pay are estimates (${config.taxYearLabel} rates), not a payslip.", s = summary)
+        PeriodSummaryCard(
+            header = range, s = summary, showTakeHome = settings.showTakeHome,
+            onToggleTakeHome = { vm.updateCurrentJobSettings(settings.copy(showTakeHome = !settings.showTakeHome)) }
+        )
+        SummarySection(
+            header = "Breakdown",
+            footer = if (settings.showTakeHome) "Tax, NI, holiday & sick pay are estimates (${config.taxYearLabel} rates), not a payslip." else "Gross pay including allowances. Take-home estimate is switched off.",
+            s = summary, showTakeHome = settings.showTakeHome
+        )
         val ytd = remember(records, rota, settings, configSet) {
             SummaryEngine.taxYearToDate(today, records, rota, settings, configSet)
         }
-        TaxYearCard(ytd, configSet.forEpochDay(today).taxYearLabel)
+        TaxYearCard(ytd, configSet.forEpochDay(today).taxYearLabel, showTakeHome = settings.showTakeHome)
         LeaveSection(leave)
 
         if (pendingDays.size > 1) {
@@ -149,7 +171,8 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit, onOpenPaySettings: () -
                         onConfirm = {
                             haptics.confirm()
                             vm.upsert(DayRecord(currentJobId, cell.epochDay, RecordType.WORKED.name, cell.expectedHours, confirmed = true))
-                        }
+                        },
+                        bankHoliday = com.worktracker.domain.BankHolidays.nameOf(cell.epochDay, settings.bankHolidayRegion)
                     )
                 }
             }
