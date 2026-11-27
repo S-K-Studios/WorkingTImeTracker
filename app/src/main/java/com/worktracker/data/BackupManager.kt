@@ -43,6 +43,11 @@ object BackupManager {
                     put("weekendMultiplier", j.weekendMultiplier); put("bankHolidayMultiplier", j.bankHolidayMultiplier)
                     put("taxBasis", j.taxBasis)
                     put("bankHolidayNation", j.bankHolidayNation)
+                    put("payslipFrequency", j.payslipFrequency); put("paydayValue", j.paydayValue); put("cutOffValue", j.cutOffValue)
+                    put("sundayEnabled", j.sundayEnabled); put("sundayMode", j.sundayMode); put("sundayRate", j.sundayRate)
+                    put("nightEnabled", j.nightEnabled); put("nightMode", j.nightMode); put("nightRate", j.nightRate)
+                    put("nightStartHour", j.nightStartHour); put("nightEndHour", j.nightEndHour)
+                    put("customAllowances", j.customAllowances)
                 })
             }
         })
@@ -53,6 +58,8 @@ object BackupManager {
                     put("jobId", r.jobId); put("epochDay", r.epochDay); put("type", r.type)
                     put("hours", r.hours); put("confirmed", r.confirmed); put("note", r.note)
                     put("breakMinutes", r.breakMinutes)
+                    put("nightShift", r.nightShift); put("extraPay", r.extraPay)
+                    put("extraLabel", r.extraLabel); put("customAllowances", r.customAllowances)
                     if (r.rateOverride != null) put("rateOverride", r.rateOverride)
                 })
             }
@@ -103,7 +110,19 @@ object BackupManager {
                     weekendMultiplier = o.optDouble("weekendMultiplier", d.weekendMultiplier),
                     bankHolidayMultiplier = o.optDouble("bankHolidayMultiplier", d.bankHolidayMultiplier),
                     taxBasis = o.optString("taxBasis", d.taxBasis),
-                    bankHolidayNation = o.optString("bankHolidayNation", d.bankHolidayNation)
+                    bankHolidayNation = o.optString("bankHolidayNation", d.bankHolidayNation),
+                    payslipFrequency = o.optString("payslipFrequency", d.payslipFrequency),
+                    paydayValue = o.optInt("paydayValue", d.paydayValue).coerceIn(0, 31),
+                    cutOffValue = o.optInt("cutOffValue", d.cutOffValue).coerceIn(0, 31),
+                    sundayEnabled = o.optBoolean("sundayEnabled", d.sundayEnabled),
+                    sundayMode = o.optString("sundayMode", d.sundayMode),
+                    sundayRate = o.optDouble("sundayRate", d.sundayRate).let { if (it.isNaN() || it < 0) 0.0 else it },
+                    nightEnabled = o.optBoolean("nightEnabled", d.nightEnabled),
+                    nightMode = o.optString("nightMode", d.nightMode),
+                    nightRate = o.optDouble("nightRate", d.nightRate).let { if (it.isNaN() || it < 0) 0.0 else it },
+                    nightStartHour = o.optInt("nightStartHour", d.nightStartHour).coerceIn(0, 23),
+                    nightEndHour = o.optInt("nightEndHour", d.nightEndHour).coerceIn(0, 23),
+                    customAllowances = o.optString("customAllowances", d.customAllowances)
                 ))
             }
         }
@@ -124,7 +143,11 @@ object BackupManager {
                     confirmed = o.optBoolean("confirmed", true),
                     note = o.optString("note", ""),
                     rateOverride = if (o.has("rateOverride")) o.optDouble("rateOverride") else null,
-                    breakMinutes = o.optInt("breakMinutes", 0).coerceIn(0, (hours * 60).toInt())
+                    breakMinutes = o.optInt("breakMinutes", 0).coerceIn(0, (hours * 60).toInt()),
+                    nightShift = o.optBoolean("nightShift", false),
+                    extraPay = o.optDouble("extraPay", 0.0).let { if (it.isNaN() || it < 0) 0.0 else it.coerceAtMost(100000.0) },
+                    extraLabel = o.optString("extraLabel", ""),
+                    customAllowances = o.optString("customAllowances", "")
                 ))
             }
         }

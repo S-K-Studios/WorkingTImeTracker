@@ -4,6 +4,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.worktracker.domain.Rota
 import com.worktracker.pay.AgeBand
+import com.worktracker.pay.AllowanceConfig
+import com.worktracker.pay.AllowanceMode
+import com.worktracker.pay.AllowanceRule
 import com.worktracker.pay.PayFrequency
 import com.worktracker.pay.PaySettings
 import com.worktracker.pay.PensionBasis
@@ -49,7 +52,20 @@ data class Job(
     val bankHolidayMultiplier: Double = 1.0,
     val taxBasis: String = TaxBasis.PERIOD.name,
     /** Empty = off (not auto-detected). Otherwise a [UkNation] name. */
-    val bankHolidayNation: String = ""
+    val bankHolidayNation: String = "",
+    /** Payslip grouping: WEEKLY or MONTHLY; payday and cut-off (0 = default). */
+    val payslipFrequency: String = PayFrequency.WEEKLY.name,
+    val paydayValue: Int = 0,
+    val cutOffValue: Int = 0,
+    val sundayEnabled: Boolean = false,
+    val sundayMode: String = AllowanceMode.PER_HOUR.name,
+    val sundayRate: Double = 0.0,
+    val nightEnabled: Boolean = false,
+    val nightMode: String = AllowanceMode.PER_HOUR.name,
+    val nightRate: Double = 0.0,
+    val nightStartHour: Int = 22,
+    val nightEndHour: Int = 6,
+    val customAllowances: String = ""
 ) {
     fun paySettings(): PaySettings = PaySettings(
         hourlyRate = hourlyRate,
@@ -69,7 +85,31 @@ data class Job(
         leaveYearStartDay = leaveYearStartDay,
         studentLoanPlan = runCatching { StudentLoanPlan.valueOf(studentLoanPlan) }.getOrDefault(StudentLoanPlan.NONE),
         hasPostgradLoan = hasPostgradLoan,
-        ageBand = runCatching { AgeBand.valueOf(ageBand) }.getOrDefault(AgeBand.AGE_21_PLUS)
+        ageBand = runCatching { AgeBand.valueOf(ageBand) }.getOrDefault(AgeBand.AGE_21_PLUS),
+        payslipFrequency = runCatching { PayFrequency.valueOf(payslipFrequency) }.getOrDefault(PayFrequency.WEEKLY),
+        paydayValue = paydayValue.coerceIn(0, 31),
+        cutOffValue = cutOffValue.coerceIn(0, 31),
+        allowances = allowanceConfig()
+    )
+
+    fun allowanceConfig(): AllowanceConfig = AllowanceConfig(
+        sunday = AllowanceRule(sundayEnabled, modeOf(sundayMode), sundayRate.safeRate()),
+        night = AllowanceRule(nightEnabled, modeOf(nightMode), nightRate.safeRate()),
+        nightStartHour = nightStartHour.coerceIn(0, 23),
+        nightEndHour = nightEndHour.coerceIn(0, 23),
+        custom = AllowanceConfig.decodeCustom(customAllowances)
+    )
+
+    private fun modeOf(s: String) = runCatching { AllowanceMode.valueOf(s) }.getOrDefault(AllowanceMode.PER_HOUR)
+    private fun Double.safeRate() = if (isNaN() || this < 0.0) 0.0 else this
+
+    /** Copy of this job with pay-slip and allowance fields taken from [s]. */
+    fun withPayExtras(s: PaySettings): Job = copy(
+        payslipFrequency = s.payslipFrequency.name, paydayValue = s.paydayValue, cutOffValue = s.cutOffValue,
+        sundayEnabled = s.allowances.sunday.enabled, sundayMode = s.allowances.sunday.mode.name, sundayRate = s.allowances.sunday.rate,
+        nightEnabled = s.allowances.night.enabled, nightMode = s.allowances.night.mode.name, nightRate = s.allowances.night.rate,
+        nightStartHour = s.allowances.nightStartHour, nightEndHour = s.allowances.nightEndHour,
+        customAllowances = AllowanceConfig.encodeCustom(s.allowances.custom)
     )
 
     fun schedule(): WeeklySchedule = parseCsv(scheduleCsv)
@@ -119,6 +159,6 @@ data class Job(
             bankHolidayMultiplier = settings.bankHolidayMultiplier,
             taxBasis = settings.taxBasis.name,
             bankHolidayNation = settings.bankHolidayNation?.name ?: ""
-        )
+        ).withPayExtras(settings)
     }
 }

@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [DayRecord::class, Job::class], version = 9, exportSchema = true)
+@Database(entities = [DayRecord::class, Job::class], version = 10, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dayRecordDao(): DayRecordDao
     abstract fun jobDao(): JobDao
@@ -65,6 +65,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Additive: payslip cadence/payday/cut-off, Sunday/night/custom allowances, and per-shift extras.
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE jobs ADD COLUMN payslipFrequency TEXT NOT NULL DEFAULT 'WEEKLY'")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN paydayValue INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN cutOffValue INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN sundayEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN sundayMode TEXT NOT NULL DEFAULT 'PER_HOUR'")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN sundayRate REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN nightEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN nightMode TEXT NOT NULL DEFAULT 'PER_HOUR'")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN nightRate REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN nightStartHour INTEGER NOT NULL DEFAULT 22")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN nightEndHour INTEGER NOT NULL DEFAULT 6")
+                db.execSQL("ALTER TABLE jobs ADD COLUMN customAllowances TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE day_records ADD COLUMN nightShift INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE day_records ADD COLUMN extraPay REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE day_records ADD COLUMN extraLabel TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE day_records ADD COLUMN customAllowances TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -72,7 +94,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "worktracker.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     // Pre-v3 schemas have no written migration; any other version gap fails loudly
                     // rather than silently wiping the user's records.
                     .fallbackToDestructiveMigrationFrom(1, 2)

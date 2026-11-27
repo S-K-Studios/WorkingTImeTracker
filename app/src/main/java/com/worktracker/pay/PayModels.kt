@@ -182,7 +182,15 @@ data class PaySettings(
     val studentLoanPlan: StudentLoanPlan = StudentLoanPlan.NONE,
     val hasPostgradLoan: Boolean = false,
     val ageBand: AgeBand = AgeBand.AGE_21_PLUS,
-    val taxBasis: TaxBasis = TaxBasis.PERIOD
+    val taxBasis: TaxBasis = TaxBasis.PERIOD,
+    /** Payslip cadence for grouping. Separate from [payFrequency], which drives the tax maths. */
+    val payslipFrequency: PayFrequency = PayFrequency.WEEKLY,
+    /** Payday: weekday 1–7 (weekly) or day of month (monthly). 0 = default. */
+    val paydayValue: Int = 0,
+    /** Payroll cut-off: weekday 1–7 (weekly) or day of month (monthly). 0 = default. */
+    val cutOffValue: Int = 0,
+    /** Optional Sunday / night / custom allowances. All off by default. */
+    val allowances: AllowanceConfig = AllowanceConfig()
 )
 
 /**

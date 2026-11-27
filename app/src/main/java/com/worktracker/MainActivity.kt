@@ -132,13 +132,30 @@ private fun AppRoot() {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                context, android.Manifest.permission.POST_NOTIFICATIONS
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!granted) permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        // Guarded: a failing permission request or WorkManager call must never crash a cold launch.
+        com.worktracker.util.PermissionRequests.requestIfNeeded(
+            sdkInt = android.os.Build.VERSION.SDK_INT,
+            isGranted = {
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.POST_NOTIFICATIONS
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            },
+            launch = { permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+            fallback = {
+                activity?.let {
+                    androidx.core.app.ActivityCompat.requestPermissions(
+                        it, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                        com.worktracker.util.PermissionRequests.NOTIFICATION_REQUEST_CODE
+                    )
+                }
+            },
+            onError = { com.worktracker.diag.CrashLogger.get()?.record(it, fatal = false, screen = "launch/permission") }
+        )
+        try {
+            com.worktracker.notify.ReminderScheduler.apply(context, vm.reminders.value)
+        } catch (t: Throwable) {
+            com.worktracker.diag.CrashLogger.get()?.record(t, fatal = false, screen = "launch/reminders")
         }
-        com.worktracker.notify.ReminderScheduler.apply(context, vm.reminders.value)
     }
 
     val ios = LocalIos.current
@@ -200,10 +217,16 @@ private fun AppRoot() {
                 }
             }
         ) { padding ->
+            val routeNow by nav.currentBackStackEntryAsState()
+            androidx.compose.runtime.LaunchedEffect(routeNow?.destination?.route) {
+                com.worktracker.diag.CrashLogger.currentScreen = routeNow?.destination?.route ?: "home"
+            }
+            Column(Modifier.padding(padding)) {
+            com.worktracker.ui.CrashRecoveryBanner()
             NavHost(
                 navController = nav,
                 startDestination = Dest.Home.route,
-                modifier = Modifier.padding(padding)
+                modifier = Modifier.weight(1f)
             ) {
                 composable(Dest.Home.route) {
                     HomeScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
@@ -224,6 +247,7 @@ private fun AppRoot() {
                     val day = entry.arguments?.getString("day")?.toLongOrNull()
                     if (day != null) EditDayScreen(vm, epochDay = day, onDone = { nav.popBackStack() })
                 }
+            }
             }
         }
     }

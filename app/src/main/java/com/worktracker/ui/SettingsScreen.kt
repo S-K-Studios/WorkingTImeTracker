@@ -60,11 +60,14 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         StartDateSection(settings, vm::updateCurrentJobSettings)
         ScheduleSection(currentJobObj, vm::updateCurrentJobRota)
         PaySection(settings, vm::updateCurrentJobSettings, configSet.forToday())
+        PayslipSettingsSection(vm)
+        AllowanceSettingsSection(vm)
         LeaveSettingsSection(settings, vm::updateCurrentJobSettings)
         RemindersSection(vm)
         SecuritySection(vm)
         RateTablesSection(configSet, vm::updateTaxConfig, vm::resetTaxConfig)
         BackupSection(vm)
+        DiagnosticsSection()
         Spacer(Modifier.height(20.dp))
         ContentPadding { PlainButton("Delete all data", onClick = onDeleteAllData, destructive = true) }
         SectionFooter(
@@ -276,8 +279,8 @@ private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) 
 
     Spacer(Modifier.height(4.dp))
     ContentPadding {
-        SegmentedControl(listOf("1 wk", "2 wk", "3 wk", "4 wk"), patternLength - 1) {
-            patternLength = it + 1
+        PatternLengthSetting(patternLength) {
+            patternLength = it
             if (weekTab > patternLength - 1) weekTab = 0
             save()
         }

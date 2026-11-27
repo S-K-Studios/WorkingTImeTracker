@@ -3,6 +3,25 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
+## 1.6.0.0.0 — 2026-11-27 — Launch-crash fix, payslip periods, allowances, diagnostics (versionCode 8)
+
+### Fixed
+- **Fatal launch crash** `IllegalArgumentException: Can only use lower 16 bits for requestCode` at
+  `MainActivity.kt:139` (`permLauncher.launch(POST_NOTIFICATIONS)`). The grant is now checked first, the launcher
+  call is guarded, and a classic `requestPermissions` with a fixed in-range code (4101) is the fallback.
+- Unknown stored record types no longer throw (`DayRecord.recordType` falls back to WORKED); legacy/partial
+  preferences, reminder scheduling, widget refresh, first-run seeding and setup saving are all guarded.
+
+### Added
+- Full-screen 3-zone setup (pinned step header, balanced scrolling middle, pinned footer above the nav bar/IME),
+  1–4 week pattern cards (also in Settings; switching keeps stored weeks), payday + payroll cut-off with weekly or
+  monthly cadence (month-end clamping), optional Sunday premium / night allowance / custom allowances / per-shift
+  ad-hoc extras, base-vs-allowance totals, and a payslip-period summary in Settings. DB v10 (additive migration).
+- Local-only crash logger (`crash_logs.json`, 200 KB cap, private storage), "Previous session crashed" banner,
+  and Settings > Diagnostics & Issue Logs (view, copy, export via share sheet, clear).
+
+Publisher: SK Studios (Personal Use Only)
+
 ## 1.5.0.0.0 — 2026-11-26 — Audit, fixes and UI/UX refresh (versionCode 7)
 
 ### Fixed (engine, with regression tests in `EngineAuditTest`)

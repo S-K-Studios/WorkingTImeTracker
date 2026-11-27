@@ -23,10 +23,18 @@ data class DayRecord(
     val note: String = "",
     val rateOverride: Double? = null,
     /** Unpaid break in minutes (worked days). Paid hours = hours − break. */
-    val breakMinutes: Int = 0
+    val breakMinutes: Int = 0,
+    /** Flags a night shift so the job's night allowance applies. */
+    val nightShift: Boolean = false,
+    /** Ad-hoc extra pay in £ for this shift (on top of hours); 0 = none. */
+    val extraPay: Double = 0.0,
+    val extraLabel: String = "",
+    /** Names of the job's custom allowances ticked on this shift (see AllowanceConfig.encodeNames). */
+    val customAllowances: String = ""
 ) {
     /** Paid hours after deducting the unpaid break (never below zero). */
     val paidHours: Double get() = (hours - breakMinutes / 60.0).coerceAtLeast(0.0)
 
-    val recordType: RecordType get() = RecordType.valueOf(type)
+    /** Falls back to WORKED for an unknown stored type instead of throwing on launch. */
+    val recordType: RecordType get() = RecordType.entries.firstOrNull { it.name == type } ?: RecordType.WORKED
 }

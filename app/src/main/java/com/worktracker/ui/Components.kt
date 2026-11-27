@@ -149,6 +149,10 @@ fun SummarySection(header: String, footer: String?, s: PeriodSummary) {
         if (s.bankHolidayHours > 0.0) add { ValueRow("Bank holiday", Format.hours(s.bankHolidayHours)) }
         if (s.inductionHours > 0.0) add { ValueRow("Induction", Format.hours(s.inductionHours)) }
         if (s.sickDays > 0) add { ValueRow("Sick days", s.sickDays.toString()) }
+        if (s.allowances > 0.0) {
+            add { ValueRow("Base pay", Format.money(s.gross - s.allowances - s.ssp)) }
+            add { ValueRow("Allowances (Sunday, night, extras)", Format.money(s.allowances)) }
+        }
         add { ValueRow("Gross pay", Format.money(s.gross)) }
         if (s.ssp > 0.0) add { ValueRow("   including SSP", Format.money(s.ssp)) }
         add { ValueRow("Income Tax", "− ${Format.money(s.incomeTax)}", valueColor = ios.red) }

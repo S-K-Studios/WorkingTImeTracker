@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.data.DayRecord
 import com.worktracker.data.RecordType
 import com.worktracker.domain.DayInputRules
+import com.worktracker.util.Dates
 import com.worktracker.util.Format
 
 private val TYPE_ORDER = listOf(
@@ -46,6 +47,12 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
     var hadRecord by remember { mutableStateOf(false) }
     var loadedRecord by remember { mutableStateOf<DayRecord?>(null) }
     val showUndo = com.worktracker.LocalSnackbar.current
+    val settings by vm.currentSettings.collectAsStateWithLifecycle()
+    val allowanceCfg = settings.allowances
+    var nightShift by remember { mutableStateOf(false) }
+    var extraText by remember { mutableStateOf("") }
+    var extraLabel by remember { mutableStateOf("") }
+    var appliedCustom by remember { mutableStateOf(listOf<String>()) }
 
     LaunchedEffect(epochDay) {
         val existing = vm.getDay(epochDay)
@@ -57,6 +64,10 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
             breakText = existing.breakMinutes.toString()
             note = existing.note
             rateText = existing.rateOverride?.let { Format.plain(it) } ?: ""
+            nightShift = existing.nightShift
+            extraText = if (existing.extraPay > 0.0) Format.plain(existing.extraPay) else ""
+            extraLabel = existing.extraLabel
+            appliedCustom = com.worktracker.pay.AllowanceConfig.decodeNames(existing.customAllowances)
         } else {
             hoursText = Format.plain(if (expected > 0.0) expected else 0.0)
         }
@@ -102,6 +113,31 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
         }
         InsetGroup(rows = fieldRows)
 
+        // Optional allowances for this shift: night flag, ticked custom allowances, ad-hoc extra £.
+        if (type == RecordType.WORKED) {
+            Spacer(Modifier.height(6.dp))
+            val rows = buildList<@Composable () -> Unit> {
+                if (allowanceCfg.night.enabled) add { SwitchRow("Night shift", nightShift) { nightShift = it } }
+                allowanceCfg.custom.forEach { a ->
+                    add {
+                        SwitchRow(a.name, a.name in appliedCustom) {
+                            appliedCustom = if (it) appliedCustom + a.name else appliedCustom - a.name
+                        }
+                    }
+                }
+                add {
+                    FieldRow("Ad-hoc extra pay for this shift (£, optional)", extraText,
+                        { extraText = it.filter { c -> c.isDigit() || c == '.' } }, KeyboardType.Decimal)
+                }
+                add { FieldRow("Extra pay label (optional)", extraLabel, { extraLabel = it.take(40) }) }
+            }
+            InsetGroup(
+                header = "Allowances",
+                footer = if (Dates.mondayIndex(epochDay) == 6 && allowanceCfg.sunday.enabled) "Sunday premium applies automatically." else null,
+                rows = rows
+            )
+        }
+
         if (type == RecordType.SICK) {
             SectionFooter("Sick pay is estimated as Statutory Sick Pay (${taxConfigSet.forEpochDay(epochDay).taxYearLabel}), spread across your working days.")
         }
@@ -119,7 +155,12 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
                         jobId = currentJobId, epochDay = epochDay, type = type.name, hours = hours, confirmed = true,
                         note = note.trim(),
                         rateOverride = if (type == RecordType.WORKED) DayInputRules.parseRate(rateText) else null,
-                        breakMinutes = if (type == RecordType.WORKED) DayInputRules.parseBreakMinutes(breakText, hours) else 0
+                        breakMinutes = if (type == RecordType.WORKED) DayInputRules.parseBreakMinutes(breakText, hours) else 0,
+                        nightShift = type == RecordType.WORKED && nightShift,
+                        extraPay = if (type == RecordType.WORKED) (extraText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100000.0) else 0.0,
+                        extraLabel = if (type == RecordType.WORKED) extraLabel.trim() else "",
+                        customAllowances = if (type == RecordType.WORKED)
+                            com.worktracker.pay.AllowanceConfig.encodeNames(appliedCustom) else ""
                     )
                 )
                 onDone()

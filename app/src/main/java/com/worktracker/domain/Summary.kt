@@ -40,7 +40,9 @@ data class PeriodSummary(
     val incomeTax: Double,
     val nationalInsurance: Double,
     val pension: Double,
-    val studentLoan: Double = 0.0
+    val studentLoan: Double = 0.0,
+    /** Sunday / night / custom / ad-hoc allowances; already included in [gross]. */
+    val allowances: Double = 0.0
 ) {
     val takeHome: Double get() = gross - incomeTax - nationalInsurance - pension - studentLoan
     val totalDeductions: Double get() = incomeTax + nationalInsurance + pension + studentLoan
@@ -208,7 +210,8 @@ object SummaryEngine {
             }
         }
         val sickDays = cells.count { it.status == DayStatus.SICK && it.expectedHours > 0.0 }
-        return hoursGross + sspForWeek(sickDays, schedule, settings, config)
+        return hoursGross + sspForWeek(sickDays, schedule, settings, config) +
+            AllowanceEngine.forCells(cells, settings).total
     }
 
     /** Context needed for cumulative-basis Income Tax: taxable pay banked so far this tax year, and which week this is. */
@@ -286,7 +289,8 @@ object SummaryEngine {
             incomeTax = b.incomeTax,
             nationalInsurance = b.nationalInsurance,
             pension = b.pension,
-            studentLoan = b.studentLoan
+            studentLoan = b.studentLoan,
+            allowances = round2(AllowanceEngine.forCells(cells, settings).total)
         )
     }
 
@@ -325,6 +329,7 @@ object SummaryEngine {
         incomeTax = incomeTax + o.incomeTax,
         nationalInsurance = nationalInsurance + o.nationalInsurance,
         pension = pension + o.pension,
-        studentLoan = studentLoan + o.studentLoan
+        studentLoan = studentLoan + o.studentLoan,
+        allowances = allowances + o.allowances
     )
 }

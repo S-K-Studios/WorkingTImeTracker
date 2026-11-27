@@ -3,20 +3,29 @@ package com.worktracker.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +38,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.worktracker.diag.CrashLogger
+import com.worktracker.domain.PayPeriods
+import com.worktracker.domain.PayslipConfig
+import com.worktracker.pay.AllowanceConfig
+import com.worktracker.pay.PayFrequency
 import com.worktracker.pay.WeeklySchedule
 import com.worktracker.ui.theme.LocalIos
 import com.worktracker.util.Dates
@@ -40,36 +54,50 @@ private const val STEP_RATE = 1
 private const val STEP_PATTERN = 2
 private const val STEP_WEEKS_START = 3
 
+/**
+ * First-run setup. Every step uses the same full-height 3-zone layout:
+ * pinned top header, a vertically balanced scrolling middle, and a pinned footer with the
+ * primary action above the system navigation bar.
+ */
 @Composable
 fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
-    val ios = LocalIos.current
     val context = LocalContext.current
 
     var rate by remember { mutableStateOf("12.21") }
     var patternLength by remember { mutableStateOf(1) }
     val weekFields = remember { (0 until 4).map { WeeklySchedule().hours.map { h -> mutableStateOf(Format.plain(h)) } } }
+    var payslip by remember { mutableStateOf(PayslipConfig()) }
+    var allowances by remember { mutableStateOf(AllowanceConfig()) }
     var start by remember { mutableStateOf(0L) }
     var leaveDays by remember { mutableStateOf("28") }
     var showDisclaimer by remember { mutableStateOf(false) }
 
-    val stepStartDate = STEP_WEEKS_START + patternLength
-    val stepLeave = stepStartDate + 1
-    val stepFinal = stepLeave + 1
-    val totalSteps = stepFinal + 1
+    // Step order: Welcome, Rate, Pattern, Week hours × N, Pay dates, Allowances, Details, Confirm.
+    val stepPay = STEP_WEEKS_START + patternLength
+    val stepAllow = stepPay + 1
+    val stepDetails = stepAllow + 1
+    val stepFinal = stepDetails + 1
+    val totalSteps = stepFinal // numbered steps exclude Welcome
     var step by remember { mutableStateOf(STEP_WELCOME) }
 
+    LaunchedEffect(step) { CrashLogger.currentScreen = "setup/step-$step" }
+
     fun openStartPicker() {
-        val base = if (start > 0L) LocalDate.ofEpochDay(start) else LocalDate.now()
-        android.app.DatePickerDialog(
-            context,
-            { _, y, m, d -> start = LocalDate.of(y, m + 1, d).toEpochDay() },
-            base.year, base.monthValue - 1, base.dayOfMonth
-        ).show()
+        try {
+            val base = if (start > 0L) LocalDate.ofEpochDay(start) else LocalDate.now()
+            android.app.DatePickerDialog(
+                context,
+                { _, y, m, d -> start = LocalDate.of(y, m + 1, d).toEpochDay() },
+                base.year, base.monthValue - 1, base.dayOfMonth
+            ).show()
+        } catch (t: Throwable) {
+            CrashLogger.get()?.record(t, fatal = false, screen = "setup/start-date")
+        }
     }
 
     fun finish() {
         val weeks = (0 until patternLength).map { i ->
-            WeeklySchedule(weekFields[i].map { it.value.toDoubleOrNull() ?: 0.0 })
+            WeeklySchedule(weekFields[i].map { (it.value.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 24.0) })
         }
         val anchor = Dates.weekOf(if (start > 0L) start else Dates.today()).startEpochDay
         vm.completeOnboarding(
@@ -77,49 +105,102 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             workStartEpochDay = start,
             weeks = weeks,
             anchorEpochDay = anchor,
-            leaveEntitlementDays = leaveDays.toDoubleOrNull()
+            leaveEntitlementDays = leaveDays.toDoubleOrNull(),
+            payslipFrequency = payslip.frequency,
+            paydayValue = payslip.paydayValue,
+            cutOffValue = payslip.cutOffValue,
+            allowances = allowances
         )
         onDone()
     }
 
-    IosScreen(title = if (step == STEP_WELCOME) "Welcome" else "Set up") {
-        if (step > STEP_WELCOME) {
-            Spacer(Modifier.height(2.dp))
-            StepDots(total = totalSteps - 1, current = step - 1)
-            Spacer(Modifier.height(14.dp))
+    val label = "Step $step of $totalSteps"
+    when (step) {
+        STEP_WELCOME -> SetupScaffold(
+            stepLabel = null, step = 0, totalSteps = totalSteps,
+            title = "Congratulations on the new job!",
+            subtitle = "Let's get you set up — it only takes a minute and everything is editable later.",
+            onBack = null, onNext = { step = STEP_RATE }, nextLabel = "Let's get started"
+        ) { WelcomeContent() }
+
+        STEP_RATE -> SetupScaffold(
+            label, step, totalSteps, "What's your hourly rate?",
+            "Used to estimate your gross and take-home pay. You can override it on individual days later.",
+            onBack = { step = STEP_WELCOME }, onNext = { step = STEP_PATTERN },
+            nextEnabled = rate.toDoubleOrNull()?.let { it > 0.0 } == true
+        ) {
+            InsetGroup(rows = listOf {
+                FieldRow("Hourly rate (£)", rate, { rate = it.filter { c -> c.isDigit() || c == '.' } }, KeyboardType.Decimal)
+            })
         }
 
-        when (step) {
-            STEP_WELCOME -> WelcomeStep { step = STEP_RATE }
-            STEP_RATE -> RateStep(
-                rate = rate, onRate = { rate = it },
-                onBack = { step = STEP_WELCOME }, onNext = { step = STEP_PATTERN }
-            )
-            STEP_PATTERN -> PatternStep(
-                patternLength = patternLength, onChange = { patternLength = it },
-                onBack = { step = STEP_RATE }, onNext = { step = STEP_WEEKS_START }
-            )
-            in STEP_WEEKS_START until stepStartDate -> {
-                val weekIndex = step - STEP_WEEKS_START
-                WeekHoursStep(
-                    weekNumber = weekIndex + 1, totalWeeks = patternLength,
-                    fields = weekFields[weekIndex],
-                    onBack = { step = if (weekIndex == 0) STEP_PATTERN else step - 1 },
-                    onNext = { step = if (weekIndex == patternLength - 1) stepStartDate else step + 1 }
-                )
+        STEP_PATTERN -> SetupScaffold(
+            label, step, totalSteps, "How many weeks in your pattern?",
+            "Pick 1 week if you work the same hours every week.",
+            onBack = { step = STEP_RATE }, onNext = { step = STEP_WEEKS_START }
+        ) { PatternCards(patternLength) { patternLength = it } }
+
+        in STEP_WEEKS_START until stepPay -> {
+            val weekIndex = (step - STEP_WEEKS_START).coerceIn(0, 3)
+            SetupScaffold(
+                label, step, totalSteps,
+                if (patternLength == 1) "Your weekly hours" else "Week ${weekIndex + 1} of $patternLength",
+                "Expected hours per day — 0 means a non-working day.",
+                onBack = { step = if (weekIndex == 0) STEP_PATTERN else step - 1 },
+                onNext = { step = if (weekIndex >= patternLength - 1) stepPay else step + 1 },
+                nextLabel = if (weekIndex >= patternLength - 1) "Continue" else "Next week"
+            ) {
+                InsetGroup(rows = WeeklySchedule.DAY_LABELS.mapIndexed { i, dl ->
+                    {
+                        InlineDayField(dayName(dl), weekFields[weekIndex][i].value) { v ->
+                            weekFields[weekIndex][i].value = v.filter { c -> c.isDigit() || c == '.' }
+                        }
+                    }
+                })
             }
-            stepStartDate -> StartDateStep(
-                start = start, onPick = ::openStartPicker, onClear = { start = 0L },
-                onBack = { step = STEP_WEEKS_START + patternLength - 1 }, onNext = { step = stepLeave }
+        }
+
+        stepPay -> SetupScaffold(
+            label, step, totalSteps, "Payday & payroll cut-off",
+            "Your pay is grouped by payslip period. Defaults are fine if you're unsure — change them any time.",
+            onBack = { step = STEP_WEEKS_START + patternLength - 1 }, onNext = { step = stepAllow }
+        ) { PayslipFields(payslip) { payslip = it } }
+
+        stepAllow -> SetupScaffold(
+            label, step, totalSteps, "Extra pay (optional)",
+            "Sunday premium, night allowance or your own allowances. Leave everything off to skip.",
+            onBack = { step = stepPay }, onNext = { step = stepDetails },
+            nextLabel = if (allowances.anyEnabled) "Continue" else "Skip"
+        ) { AllowanceEditor(allowances) { allowances = it } }
+
+        stepDetails -> SetupScaffold(
+            label, step, totalSteps, "A few details (optional)",
+            "A start date keeps past months empty; leave sets your annual entitlement.",
+            onBack = { step = stepAllow }, onNext = { step = stepFinal }
+        ) {
+            val ios = LocalIos.current
+            InsetGroup(
+                header = "Start date",
+                rows = buildList<@Composable () -> Unit> {
+                    add { NavRow("Work start date", value = if (start > 0L) Format.day(start) else "Not set", onClick = ::openStartPicker) }
+                    if (start > 0L) add { NavRow("Clear start date", titleColor = ios.red, showChevron = false, onClick = { start = 0L }) }
+                }
             )
-            stepLeave -> LeaveStep(
-                leaveDays = leaveDays, onChange = { leaveDays = it },
-                onBack = { step = stepStartDate }, onNext = { step = stepFinal }
+            InsetGroup(
+                header = "Annual leave",
+                footer = "Statutory minimum is 5.6 weeks — 28 days for a 5-day week.",
+                rows = listOf {
+                    FieldRow("Entitlement (days)", leaveDays, { leaveDays = it.filter { c -> c.isDigit() || c == '.' } }, KeyboardType.Decimal)
+                }
             )
-            else -> FinalStep(
-                rate = rate, patternLength = patternLength, start = start, leaveDays = leaveDays,
-                onBack = { step = stepLeave }, onFinish = { showDisclaimer = true }
-            )
+        }
+
+        else -> SetupScaffold(
+            label, step, totalSteps, "You're all set",
+            "Check your pattern, payslip and pay summary. Everything is editable later in Settings.",
+            onBack = { step = stepDetails }, onNext = { showDisclaimer = true }, nextLabel = "Complete Setup"
+        ) {
+            SummaryPreview(rate, patternLength, weekFields, payslip, allowances, start, leaveDays)
         }
     }
 
@@ -129,7 +210,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             title = { Text("Before you start") },
             text = {
                 Text(
-                    "All figures — Income Tax, National Insurance, pension, Statutory Sick Pay and " +
+                    "All figures — Income Tax, National Insurance, pension, Statutory Sick Pay, allowances and " +
                         "annual leave — are estimates calculated from gov.uk guidance and rate tables. " +
                         "They are not a payslip and may not be fully accurate. Always check against your " +
                         "actual payslip."
@@ -142,14 +223,77 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     }
 }
 
+/**
+ * Full-viewport 3-zone scaffold: top header, middle (weight 1, content centred when short and
+ * scrollable when long), bottom pinned actions. Safe-area and keyboard insets are applied once at
+ * the root so nothing hides behind the navigation bar or IME.
+ */
+@Composable
+private fun SetupScaffold(
+    stepLabel: String?,
+    step: Int,
+    totalSteps: Int,
+    title: String,
+    subtitle: String,
+    onBack: (() -> Unit)?,
+    onNext: () -> Unit,
+    nextLabel: String = "Continue",
+    nextEnabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val ios = LocalIos.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(ios.groupedBackground)
+            .windowInsetsPadding(WindowInsets.systemBars)
+            .imePadding()
+    ) {
+        // Crash recovery banner: non-blocking, shown on the entry/setup screen only.
+        CrashRecoveryBanner()
+
+        // ---- Top zone ----
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp)) {
+            if (stepLabel != null) {
+                StepDots(total = totalSteps, current = step - 1)
+                Spacer(Modifier.height(10.dp))
+                Text(stepLabel, style = MaterialTheme.typography.labelLarge, color = ios.secondaryLabel)
+                Spacer(Modifier.height(4.dp))
+            }
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = ios.label, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = ios.secondaryLabel)
+        }
+
+        // ---- Middle zone ----
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val minH = maxHeight
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = minH)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+            ) { content() }
+        }
+
+        // ---- Bottom zone (pinned footer) ----
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp)) {
+            PrimaryButton(nextLabel, onClick = onNext, enabled = nextEnabled, modifier = Modifier.heightIn(min = 56.dp))
+            if (onBack != null) {
+                Spacer(Modifier.height(10.dp))
+                PlainButton("Back", onClick = onBack)
+            }
+        }
+    }
+}
+
 @Composable
 private fun StepDots(total: Int, current: Int) {
     val ios = LocalIos.current
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        repeat(total) { i ->
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(total.coerceAtLeast(1)) { i ->
             Box(
                 Modifier
                     .weight(1f)
@@ -162,34 +306,16 @@ private fun StepDots(total: Int, current: Int) {
 }
 
 @Composable
-private fun WelcomeStep(onNext: () -> Unit) {
-    val ios = LocalIos.current
-    Text(
-        "Congratulations on the new job!",
-        style = MaterialTheme.typography.titleLarge,
-        color = ios.label,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(horizontal = 20.dp)
-    )
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "WorkTimeTracker records your hours and estimates your UK take-home pay. Let's get you set up — " +
-            "it only takes a minute, and everything you enter is editable later in Settings.",
-        style = MaterialTheme.typography.bodyLarge, color = ios.secondaryLabel,
-        modifier = Modifier.padding(horizontal = 20.dp)
-    )
-    Spacer(Modifier.height(20.dp))
+private fun WelcomeContent() {
     InsetGroup(
         header = "What you can do",
         rows = listOf(
             { FeatureRow("Track your hours", "Confirm or edit each day in seconds — schedule pre-filled for you.") },
             { FeatureRow("See your take-home pay", "Income Tax, NI, pension and sick pay estimated from current gov.uk rates.") },
-            { FeatureRow("History & exports", "Week and month views, plus CSV / Excel export for payslips or records.") },
+            { FeatureRow("Payslip periods & allowances", "Hours and extras grouped by your payday and cut-off.") },
             { FeatureRow("100% private", "Fully offline. No account, no ads, no tracking — your data stays on this device.") }
         )
     )
-    Spacer(Modifier.height(24.dp))
-    ContentPadding { PrimaryButton("Let's get started", onClick = onNext) }
 }
 
 @Composable
@@ -198,88 +324,6 @@ private fun FeatureRow(title: String, subtitle: String) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge, color = ios.label, fontWeight = FontWeight.Medium)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
-    }
-}
-
-@Composable
-private fun StepScaffold(
-    title: String,
-    footer: String? = null,
-    onBack: (() -> Unit)?,
-    onNext: () -> Unit,
-    nextLabel: String = "Continue",
-    nextEnabled: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val ios = LocalIos.current
-    Text(title, style = MaterialTheme.typography.titleLarge, color = ios.label,
-        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
-    Spacer(Modifier.height(14.dp))
-    content()
-    if (footer != null) SectionFooter(footer)
-    Spacer(Modifier.height(24.dp))
-    ContentPadding {
-        Column {
-            PrimaryButton(nextLabel, onClick = onNext, enabled = nextEnabled)
-            if (onBack != null) {
-                Spacer(Modifier.height(10.dp))
-                PlainButton("Back", onClick = onBack)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RateStep(rate: String, onRate: (String) -> Unit, onBack: () -> Unit, onNext: () -> Unit) {
-    StepScaffold(
-        title = "What's your hourly rate?",
-        footer = "Used to estimate your gross and take-home pay. You can override it on individual days later.",
-        onBack = onBack, onNext = onNext,
-        nextEnabled = rate.toDoubleOrNull()?.let { it > 0.0 } == true
-    ) {
-        InsetGroup(rows = listOf {
-            FieldRow("Hourly rate (£)", rate, { onRate(it.filter { c -> c.isDigit() || c == '.' }) }, KeyboardType.Decimal)
-        })
-    }
-}
-
-@Composable
-private fun PatternStep(patternLength: Int, onChange: (Int) -> Unit, onBack: () -> Unit, onNext: () -> Unit) {
-    StepScaffold(
-        title = "Does your rota repeat weekly?",
-        footer = if (patternLength == 1) "Most jobs work the same hours every week."
-        else "You'll set each week's hours next — the pattern then repeats every $patternLength weeks.",
-        onBack = onBack, onNext = onNext
-    ) {
-        ContentPadding {
-            SegmentedControl(listOf("1 week", "2 weeks", "3 weeks", "4 weeks"), patternLength - 1) { onChange(it + 1) }
-        }
-    }
-}
-
-@Composable
-private fun WeekHoursStep(
-    weekNumber: Int,
-    totalWeeks: Int,
-    fields: List<MutableState<String>>,
-    onBack: () -> Unit,
-    onNext: () -> Unit
-) {
-    StepScaffold(
-        title = if (totalWeeks == 1) "Your weekly hours" else "Week $weekNumber of $totalWeeks",
-        footer = "Expected hours per day — 0 means a non-working day.",
-        onBack = onBack, onNext = onNext,
-        nextLabel = if (weekNumber == totalWeeks) "Continue" else "Next week"
-    ) {
-        InsetGroup(
-            rows = WeeklySchedule.DAY_LABELS.mapIndexed { i, label ->
-                {
-                    InlineDayField(dayName(label), fields[i].value) { v ->
-                        fields[i].value = v.filter { c -> c.isDigit() || c == '.' }
-                    }
-                }
-            }
-        )
     }
 }
 
@@ -301,56 +345,54 @@ private fun dayName(short: String) = when (short) {
     "Fri" -> "Friday"; "Sat" -> "Saturday"; else -> "Sunday"
 }
 
+/** Live "Pattern, Payslip & Pay Summary" preview on the confirmation step. */
 @Composable
-private fun StartDateStep(start: Long, onPick: () -> Unit, onClear: () -> Unit, onBack: () -> Unit, onNext: () -> Unit) {
-    val ios = LocalIos.current
-    StepScaffold(
-        title = "When did you start? (optional)",
-        footer = "Days before your start date won't be pre-filled, so past months stay empty.",
-        onBack = onBack, onNext = onNext, nextLabel = "Continue"
-    ) {
-        InsetGroup(rows = buildList<@Composable () -> Unit> {
-            add { NavRow("Work start date", value = if (start > 0L) Format.day(start) else "Not set", onClick = onPick) }
-            if (start > 0L) add { NavRow("Clear start date", titleColor = ios.red, showChevron = false, onClick = onClear) }
-        })
+private fun SummaryPreview(
+    rate: String,
+    patternLength: Int,
+    weekFields: List<List<MutableState<String>>>,
+    payslip: PayslipConfig,
+    allowances: AllowanceConfig,
+    start: Long,
+    leaveDays: String
+) {
+    val hourly = rate.toDoubleOrNull() ?: 0.0
+    val weekHours = (0 until patternLength.coerceIn(1, 4)).map { i ->
+        weekFields[i].sumOf { (it.value.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 24.0) }
     }
-}
+    val avgWeek = weekHours.average().let { if (it.isNaN()) 0.0 else it }
+    val period = PayPeriods.periodContaining(Dates.today(), payslip)
+    val periodWeeks = period.days / 7.0
+    val baseHours = avgWeek * periodWeeks
+    val basePay = baseHours * hourly
 
-@Composable
-private fun LeaveStep(leaveDays: String, onChange: (String) -> Unit, onBack: () -> Unit, onNext: () -> Unit) {
-    StepScaffold(
-        title = "Annual leave entitlement (optional)",
-        footer = "Statutory minimum is 5.6 weeks — 28 days for a 5-day week. You can change this any time.",
-        onBack = onBack, onNext = onNext, nextLabel = "Continue"
-    ) {
-        InsetGroup(rows = listOf {
-            FieldRow("Entitlement (days)", leaveDays, { onChange(it.filter { c -> c.isDigit() || c == '.' }) }, KeyboardType.Decimal)
-        })
-    }
-}
-
-@Composable
-private fun FinalStep(rate: String, patternLength: Int, start: Long, leaveDays: String, onBack: () -> Unit, onFinish: () -> Unit) {
-    val ios = LocalIos.current
-    Text("You're all set", style = MaterialTheme.typography.titleLarge, color = ios.label,
-        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
-    Spacer(Modifier.height(14.dp))
     InsetGroup(
-        header = "Summary",
-        footer = "Everything here is editable later in Settings.",
+        header = "Pattern",
+        rows = buildList<@Composable () -> Unit> {
+            add { ValueRow("Pattern", if (patternLength == 1) "1 week, repeats weekly" else "$patternLength weeks, repeating") }
+            weekHours.forEachIndexed { i, h ->
+                add { ValueRow(if (patternLength == 1) "Weekly hours" else "Week ${i + 1} hours", Format.hours(h)) }
+            }
+            add { ValueRow("Hourly rate", Format.money(hourly)) }
+        }
+    )
+    InsetGroup(
+        header = "Payslip",
         rows = listOf(
-            { ValueRow("Hourly rate", "£${rate.ifBlank { "0" }}") },
-            { ValueRow("Pattern", if (patternLength == 1) "Repeats weekly" else "Repeats every $patternLength weeks") },
-            { ValueRow("Start date", if (start > 0L) Format.day(start) else "Not set") },
-            { ValueRow("Annual leave", "${leaveDays.ifBlank { "0" }} days") }
+            { ValueRow("Cadence", if (payslip.frequency == PayFrequency.WEEKLY) "Weekly" else "Monthly") },
+            { ValueRow("Current period", "${Format.shortDay(period.start)} – ${Format.shortDay(period.endInclusive)}") },
+            { ValueRow("Days in period", "${period.days}") },
+            { ValueRow("Payday", Format.day(period.payDate)) }
         )
     )
-    Spacer(Modifier.height(24.dp))
-    ContentPadding {
-        Column {
-            PrimaryButton("Get started", onClick = onFinish)
-            Spacer(Modifier.height(10.dp))
-            PlainButton("Back", onClick = onBack)
-        }
-    }
+    InsetGroup(
+        header = "Pay summary (estimate, before tax)",
+        footer = "Scheduled hours only; allowances are added as you confirm shifts.",
+        rows = listOf(
+            { ValueRow("Base hours in period", Format.hours(baseHours)) },
+            { ValueRow("Base pay", Format.money(basePay)) },
+            { ValueRow("Allowances", allowanceSummary(allowances)) },
+            { ValueRow("Start date / leave", (if (start > 0L) Format.day(start) else "Not set") + " · ${leaveDays.ifBlank { "0" }}d") }
+        )
+    )
 }

@@ -22,21 +22,21 @@ class SettingsStore(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    private val _taxConfigSet = MutableStateFlow(ConfigJson.setFromString(prefs.getString(K_TY_SET, null)))
+    private val _taxConfigSet = MutableStateFlow(ConfigJson.setFromString(safeString(K_TY_SET)))
     val taxConfigSet: StateFlow<TaxConfigSet> = _taxConfigSet.asStateFlow()
 
     private val _reminders = MutableStateFlow(readReminders())
     val reminders: StateFlow<ReminderSettings> = _reminders.asStateFlow()
 
     // Which job is currently selected (0 = none/All). Persisted.
-    private val _currentJobId = MutableStateFlow(prefs.getLong(K_CURRENT_JOB, 0L))
+    private val _currentJobId = MutableStateFlow(safeLong(K_CURRENT_JOB, 0L))
     val currentJobId: StateFlow<Long> = _currentJobId.asStateFlow()
 
-    private val _onboarded = MutableStateFlow(prefs.getBoolean(K_ONBOARDED, false))
+    private val _onboarded = MutableStateFlow(safeBool(K_ONBOARDED, false))
     val onboarded: StateFlow<Boolean> = _onboarded.asStateFlow()
     fun setOnboarded() { prefs.edit().putBoolean(K_ONBOARDED, true).apply(); _onboarded.value = true }
 
-    private val _appLockEnabled = MutableStateFlow(prefs.getBoolean(K_APP_LOCK, false))
+    private val _appLockEnabled = MutableStateFlow(safeBool(K_APP_LOCK, false))
     val appLockEnabled: StateFlow<Boolean> = _appLockEnabled.asStateFlow()
     fun setAppLockEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(K_APP_LOCK, enabled).apply()
@@ -54,13 +54,19 @@ class SettingsStore(context: Context) {
 
     // --- Reminder settings ---
 
-    private fun readReminders() = ReminderSettings(
-        dailyConfirm = prefs.getBoolean(K_REM_DAILY, false),
-        weeklyConfirm = prefs.getBoolean(K_REM_WEEKLY, false),
-        leaveReminder = prefs.getBoolean(K_REM_LEAVE, false),
-        reminderHour = prefs.getInt(K_REM_HOUR, 18),
-        weeklyDayIndex = prefs.getInt(K_REM_WEEKDAY, 4)
-    )
+    private fun readReminders(): ReminderSettings = try {
+        ReminderSettings(
+            dailyConfirm = prefs.getBoolean(K_REM_DAILY, false),
+            weeklyConfirm = prefs.getBoolean(K_REM_WEEKLY, false),
+            leaveReminder = prefs.getBoolean(K_REM_LEAVE, false),
+            reminderHour = prefs.getInt(K_REM_HOUR, 18).coerceIn(0, 23),
+            weeklyDayIndex = prefs.getInt(K_REM_WEEKDAY, 4).coerceIn(0, 6)
+        )
+    } catch (_: Throwable) { ReminderSettings() } // legacy/partial prefs of the wrong type
+
+    private fun safeLong(key: String, default: Long): Long = try { prefs.getLong(key, default) } catch (_: Throwable) { default }
+    private fun safeBool(key: String, default: Boolean): Boolean = try { prefs.getBoolean(key, default) } catch (_: Throwable) { default }
+    private fun safeString(key: String): String? = try { prefs.getString(key, null) } catch (_: Throwable) { null }
 
     fun updateReminders(r: ReminderSettings) {
         prefs.edit()
@@ -92,10 +98,10 @@ class SettingsStore(context: Context) {
         // Pay periods are weekly throughout the app; the setting is fixed to weekly.
         payFrequency = PayFrequency.WEEKLY,
         taxCode = prefs.getString(K_CODE, "1257L") ?: "1257L",
-        pensionScheme = PensionScheme.valueOf(
+        pensionScheme = runCatching { PensionScheme.valueOf(
             prefs.getString(K_PEN_SCHEME, PensionScheme.NET_PAY_ARRANGEMENT.name)
                 ?: PensionScheme.NET_PAY_ARRANGEMENT.name
-        ),
+        ) }.getOrDefault(PensionScheme.NET_PAY_ARRANGEMENT),
         pensionPercent = getD(K_PEN_PCT, 5.0),
         overtimeMultiplier = getD(K_OT, 1.0),
         workStartEpochDay = prefs.getLong(K_WORK_START, 0L),

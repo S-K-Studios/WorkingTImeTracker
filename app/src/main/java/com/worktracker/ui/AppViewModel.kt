@@ -57,32 +57,78 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val appLockEnabled: StateFlow<Boolean> = repo.settings.appLockEnabled
     fun setAppLockEnabled(enabled: Boolean) = repo.settings.setAppLockEnabled(enabled)
 
-    init { viewModelScope.launch { repo.ensureSeeded() } }
+    init {
+        viewModelScope.launch {
+            try { repo.ensureSeeded() } catch (t: Throwable) { logError(t, "launch/seed") }
+        }
+    }
 
-    private suspend fun refreshWidget() = WorkTrackerWidget.refresh(getApplication())
+    /** Widget refresh is best-effort: a Glance failure must never take the app down. */
+    private suspend fun refreshWidget() {
+        try { WorkTrackerWidget.refresh(getApplication()) } catch (t: Throwable) { logError(t, "widget") }
+    }
 
+    private fun logError(t: Throwable, screen: String) {
+        com.worktracker.diag.CrashLogger.get()?.record(t, fatal = false, screen = screen)
+    }
+
+    /**
+     * Saves the setup answers. Every persistence step is guarded: if anything fails the error is
+     * logged locally and setup still completes with safe defaults, so a bad write can never leave
+     * the app crashing on the next cold launch.
+     */
     fun completeOnboarding(
         hourlyRate: Double?,
         workStartEpochDay: Long,
         weeks: List<WeeklySchedule>,
         anchorEpochDay: Long,
-        leaveEntitlementDays: Double?
+        leaveEntitlementDays: Double?,
+        payslipFrequency: com.worktracker.pay.PayFrequency = com.worktracker.pay.PayFrequency.WEEKLY,
+        paydayValue: Int = 0,
+        cutOffValue: Int = 0,
+        allowances: com.worktracker.pay.AllowanceConfig = com.worktracker.pay.AllowanceConfig()
     ) = viewModelScope.launch {
-        repo.ensureSeeded()
-        repo.currentJob()?.let { job ->
-            repo.updateJob(job.copy(
-                hourlyRate = hourlyRate ?: job.hourlyRate,
-                workStartEpochDay = workStartEpochDay,
-                leaveEntitlementDays = leaveEntitlementDays ?: job.leaveEntitlementDays,
-                scheduleCsv = weeks.getOrNull(0)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv,
-                scheduleCsv2 = weeks.getOrNull(1)?.let(Job.Companion::scheduleToCsv) ?: "",
-                scheduleCsv3 = weeks.getOrNull(2)?.let(Job.Companion::scheduleToCsv) ?: "",
-                scheduleCsv4 = weeks.getOrNull(3)?.let(Job.Companion::scheduleToCsv) ?: "",
-                rotationWeeks = weeks.size.coerceIn(1, 4),
-                rotationAnchorEpochDay = anchorEpochDay
-            ))
+        try {
+            repo.ensureSeeded()
+            repo.currentJob()?.let { job ->
+                val updated = job.copy(
+                    hourlyRate = hourlyRate?.takeIf { it > 0.0 && !it.isNaN() } ?: job.hourlyRate,
+                    workStartEpochDay = workStartEpochDay.coerceAtLeast(0L),
+                    leaveEntitlementDays = leaveEntitlementDays?.takeIf { it >= 0.0 && !it.isNaN() } ?: job.leaveEntitlementDays,
+                    scheduleCsv = weeks.getOrNull(0)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv,
+                    scheduleCsv2 = weeks.getOrNull(1)?.let(Job.Companion::scheduleToCsv) ?: "",
+                    scheduleCsv3 = weeks.getOrNull(2)?.let(Job.Companion::scheduleToCsv) ?: "",
+                    scheduleCsv4 = weeks.getOrNull(3)?.let(Job.Companion::scheduleToCsv) ?: "",
+                    rotationWeeks = weeks.size.coerceIn(1, 4),
+                    rotationAnchorEpochDay = anchorEpochDay.coerceAtLeast(0L),
+                    payslipFrequency = payslipFrequency.name,
+                    paydayValue = paydayValue.coerceIn(0, 31),
+                    cutOffValue = cutOffValue.coerceIn(0, 31)
+                ).withPayExtras(job.paySettings().copy(
+                    payslipFrequency = payslipFrequency, paydayValue = paydayValue.coerceIn(0, 31),
+                    cutOffValue = cutOffValue.coerceIn(0, 31), allowances = allowances
+                ))
+                repo.updateJob(updated)
+            }
+        } catch (t: Throwable) {
+            logError(t, "setup/save")
         }
-        repo.settings.setOnboarded()
+        try { repo.settings.setOnboarded() } catch (t: Throwable) { logError(t, "setup/onboarded") }
+        refreshWidget()
+    }
+
+    /** Change the pattern length (1–4 weeks). Stored weeks are kept, so Week 1 is never lost. */
+    fun setPatternLength(weeksCount: Int) = viewModelScope.launch {
+        try {
+            val job = currentJob.value ?: return@launch
+            repo.updateJob(job.copy(
+                rotationWeeks = weeksCount.coerceIn(1, 4),
+                rotationAnchorEpochDay = if (job.rotationAnchorEpochDay > 0L) job.rotationAnchorEpochDay
+                else com.worktracker.util.Dates.weekOf(
+                    if (job.workStartEpochDay > 0L) job.workStartEpochDay else com.worktracker.util.Dates.today()
+                ).startEpochDay
+            ))
+        } catch (t: Throwable) { logError(t, "settings/pattern") }
         refreshWidget()
     }
 
@@ -119,9 +165,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val job = currentJob.value ?: return@launch
         repo.updateJob(job.copy(
             scheduleCsv = weeks.getOrNull(0)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv,
-            scheduleCsv2 = weeks.getOrNull(1)?.let(Job.Companion::scheduleToCsv) ?: "",
-            scheduleCsv3 = weeks.getOrNull(2)?.let(Job.Companion::scheduleToCsv) ?: "",
-            scheduleCsv4 = weeks.getOrNull(3)?.let(Job.Companion::scheduleToCsv) ?: "",
+            // Weeks beyond the chosen length are kept, so shrinking then growing the pattern loses nothing.
+            scheduleCsv2 = weeks.getOrNull(1)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv2,
+            scheduleCsv3 = weeks.getOrNull(2)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv3,
+            scheduleCsv4 = weeks.getOrNull(3)?.let(Job.Companion::scheduleToCsv) ?: job.scheduleCsv4,
             rotationWeeks = weeks.size.coerceIn(1, 4),
             rotationAnchorEpochDay = anchorEpochDay
         ))
