@@ -163,6 +163,7 @@ private fun CustomAllowanceEditor(list: List<CustomAllowance>, onChange: (List<C
                     }
                 }
             }
+            if (list.isEmpty()) add { StackedRow("No custom allowances yet", "Add one for things like bank holidays, on-call or unsociable hours.") }
             add { NavRow("Add custom allowance", showChevron = false, titleColor = ios.blue, onClick = {
                 if (list.size < 8) onChange(list + CustomAllowance("Allowance ${list.size + 1}"))
             }) }

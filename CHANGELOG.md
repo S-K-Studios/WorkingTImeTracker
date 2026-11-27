@@ -3,6 +3,22 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
+## 1.8.0.0.0 — 2026-11-27 — UI/UX refinement: calm surfaces, motion, empty states, cut-off pill (versionCode 10)
+
+### Added
+- Home: payslip **cut-off pill** ("Cut-off in N days", cut-off date, payday; turns orange when due today/tomorrow; tap opens Pay settings), "Offline · private" badge, active-job label.
+- Polished **empty states** (no shifts logged, no allowances, no confirmed shifts in a period) with calm copy and direct actions.
+- Subtle **haptics** on primary actions, confirmations, toggles, segmented controls and destructive buttons (`Haptics`, failure-safe).
+- **Undo** snackbar after confirming today.
+
+### Changed
+- Calmer Light/Dark surface palette, 16dp card corners everywhere, hairline borders/dividers, 48dp minimum touch targets, tabular numerals on every text style, `imePadding` on screens.
+- Motion: screen fade/slide transitions, animated expand/collapse of Settings sections, animated setup steps, `animateContentSize` on cards.
+- Tests: `PayslipCountdownTest`, `DesignSystemTest` (shape/touch constants, tnum, WCAG-style contrast in both palettes, haptics).
+
+### Deferred (see BACKLOG)
+- UK bank-holiday table for last-working-day paydays, optional take-home estimate toggle, "Log Today's Pattern" and +30m/+1h chips.
+
 ## 1.7.0.0.0 — 2026-11-27 — Delete-all fix, jobs, UK pay cycles, Settings outlines (versionCode 9)
 
 ### Fixed

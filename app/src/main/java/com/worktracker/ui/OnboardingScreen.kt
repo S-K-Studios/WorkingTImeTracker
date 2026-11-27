@@ -21,6 +21,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -118,8 +125,17 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         onDone()
     }
 
-    val label = "Step $step of $totalSteps"
-    when (step) {
+    AnimatedContent(
+        targetState = step,
+        transitionSpec = {
+            val forward = targetState >= initialState
+            (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { if (forward) it / 10 else -it / 10 }) togetherWith
+                (fadeOut(tween(120)) + slideOutHorizontally(tween(200)) { if (forward) -it / 10 else it / 10 })
+        },
+        label = "setup-step"
+    ) { shown ->
+    val label = "Step $shown of $totalSteps"
+    when (shown) {
         STEP_WELCOME -> SetupScaffold(
             stepLabel = null, step = 0, totalSteps = totalSteps,
             title = "Welcome — congratulations!",
@@ -129,7 +145,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         ) { WelcomeContent(vm) }
 
         STEP_JOB -> SetupScaffold(
-            label, step, totalSteps, "Your job",
+            label, shown, totalSteps, "Your job",
             "Each job keeps its own shifts, rate, allowances and payslips. You can add more jobs later in Settings.",
             onBack = { step = STEP_WELCOME }, onNext = { step = STEP_RATE }
         ) {
@@ -140,7 +156,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
 
         STEP_RATE -> SetupScaffold(
-            label, step, totalSteps, "What's your hourly rate?",
+            label, shown, totalSteps, "What's your hourly rate?",
             "Used to estimate your gross and take-home pay. You can override it on individual days later.",
             onBack = { step = STEP_JOB }, onNext = { step = STEP_PATTERN },
             nextEnabled = rate.toDoubleOrNull()?.let { it > 0.0 } == true
@@ -151,15 +167,15 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
 
         STEP_PATTERN -> SetupScaffold(
-            label, step, totalSteps, "How many weeks in your pattern?",
+            label, shown, totalSteps, "How many weeks in your pattern?",
             "Pick 1 week if you work the same hours every week.",
             onBack = { step = STEP_RATE }, onNext = { step = STEP_WEEKS_START }
         ) { PatternCards(patternLength) { patternLength = it } }
 
         in STEP_WEEKS_START until stepPay -> {
-            val weekIndex = (step - STEP_WEEKS_START).coerceIn(0, 3)
+            val weekIndex = (shown - STEP_WEEKS_START).coerceIn(0, 3)
             SetupScaffold(
-                label, step, totalSteps,
+                label, shown, totalSteps,
                 if (patternLength == 1) "Your weekly hours" else "Week ${weekIndex + 1} of $patternLength",
                 "Expected hours per day — 0 means a non-working day.",
                 onBack = { step = if (weekIndex == 0) STEP_PATTERN else step - 1 },
@@ -177,20 +193,20 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
 
         stepPay -> SetupScaffold(
-            label, step, totalSteps, "Payday & payroll cut-off",
+            label, shown, totalSteps, "Payday & payroll cut-off",
             "Your pay is grouped by payslip period. Defaults are fine if you're unsure — change them any time.",
             onBack = { step = STEP_WEEKS_START + patternLength - 1 }, onNext = { step = stepAllow }
         ) { PayslipFields(payslip) { payslip = it } }
 
         stepAllow -> SetupScaffold(
-            label, step, totalSteps, "Extra pay (optional)",
+            label, shown, totalSteps, "Extra pay (optional)",
             "Sunday premium, night allowance or your own allowances. Leave everything off to skip.",
             onBack = { step = stepPay }, onNext = { step = stepDetails },
             nextLabel = if (allowances.anyEnabled) "Continue" else "Skip"
         ) { AllowanceEditor(allowances) { allowances = it } }
 
         stepDetails -> SetupScaffold(
-            label, step, totalSteps, "A few details (optional)",
+            label, shown, totalSteps, "A few details (optional)",
             "A start date keeps past months empty; leave sets your annual entitlement.",
             onBack = { step = stepAllow }, onNext = { step = stepFinal }
         ) {
@@ -212,12 +228,13 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
 
         else -> SetupScaffold(
-            label, step, totalSteps, "You're all set",
+            label, shown, totalSteps, "You're all set",
             "Check your pattern, payslip and pay summary. Everything is editable later in Settings.",
             onBack = { step = stepDetails }, onNext = { showDisclaimer = true }, nextLabel = "Complete Setup"
         ) {
             SummaryPreview(jobTitle, company, rate, patternLength, weekFields, payslip, allowances, start, leaveDays)
         }
+    }
     }
 
     if (showDisclaimer) {

@@ -28,7 +28,7 @@ fun PayslipSettingsSection(vm: AppViewModel) {
     var offset by rememberSaveable { mutableStateOf(0) }
 
     CollapsibleHeader("Pay cycle & cut-off", expanded, subtitle = SettingsOutlines.payslip(settings)) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
 
     val cfg = settings.payslipConfig()
     Spacer(Modifier.height(4.dp))
@@ -60,6 +60,9 @@ fun PayslipSettingsSection(vm: AppViewModel) {
         rows = buildList<@Composable () -> Unit> {
             add { NavRow("Earlier period", showChevron = false, onClick = { offset-- }) }
             add { ValueRow("Days in period", "${period.days}") }
+            if (summary != null && summary.workedHours == 0.0 && summary.allowances == 0.0) {
+                add { StackedRow("No confirmed shifts in this period yet", "Confirm days from Home or History and they will total up here.") }
+            }
             if (summary != null) {
                 add { ValueRow("Hours (worked / expected)", "${Format.hours(summary.workedHours)} / ${Format.hours(summary.expectedHours)}") }
                 add { ValueRow("Base pay", Format.money(summary.baseGross)) }
@@ -73,6 +76,7 @@ fun PayslipSettingsSection(vm: AppViewModel) {
             add { NavRow("Later period", showChevron = false, onClick = { offset++ }) }
         }
     )
+    }
 }
 
 /** Settings: Sunday premium, night allowance, custom allowances. */
@@ -81,9 +85,10 @@ fun AllowanceSettingsSection(vm: AppViewModel) {
     val settings by vm.currentSettings.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Extra pay & allowances", expanded, subtitle = SettingsOutlines.allowances(settings)) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
     Spacer(Modifier.height(4.dp))
     AllowanceEditor(settings.allowances) { vm.updateCurrentJobSettings(settings.copy(allowances = it)) }
+    }
 }
 
 /** Settings: pattern length (1–4) as cards; stored weeks are kept so Week 1 is never lost. */

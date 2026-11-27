@@ -12,3 +12,6 @@ One or two lines per resolved bug: root cause + fix.
 - Job `name` always holds the combined "Title · Company" label (set by `Job.withIdentity`); saving pay settings rebuilds the job via `Job.from(...)` — copy `jobTitle`/`company` back or the identity is lost.
 - Payslip cut-off model: period for a payday = the days up to and including its cut-off date (`DAYS_BEFORE_PAYDAY` offset, or latest fixed weekday/day-of-month before payday). Offset 0 = cut-off on payday itself.
 - Emulator: "Process system isn't responding" right after boot/install is the emulator's system_server, not the app — tap Wait / press Home and give it a couple of minutes.
+- Material3 `showSnackbar` with an `actionLabel` defaults to `Indefinite` — pass `SnackbarDuration.Short` and dismiss `currentSnackbarData` first, or the Undo bar lingers across tabs.
+- `AnimatedSection` removes its content when collapsed, so state inside a section (text fields, scroll) resets on collapse; keep state in the caller.
+- Emulator (Pixel_6a, 2 GB RAM): "not enough space" on install → `adb uninstall` + `pm trim-caches 3G`; flipping `cmd uimode night` can trigger repeated ANR dialogs; the emulator may also have other projects' apps installed that grab focus — check `dumpsys window | grep mCurrentFocus` before screenshotting.

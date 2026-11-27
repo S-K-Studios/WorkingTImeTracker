@@ -36,3 +36,10 @@ internal val AppShapes = Shapes(
     large = RoundedCornerShape(18.dp),
     extraLarge = RoundedCornerShape(24.dp)
 )
+
+/** One corner radius for every card, panel, button and banner. */
+val CardCorner = 16.dp
+val CardShape = RoundedCornerShape(CardCorner)
+
+/** Minimum touch-target size for anything tappable. */
+val MinTouch = 48.dp

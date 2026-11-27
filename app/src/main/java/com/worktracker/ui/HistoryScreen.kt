@@ -42,6 +42,7 @@ import com.worktracker.util.Format
 
 @Composable
 fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
+    val haptics = rememberHaptics()
     val ios = LocalIos.current
     val context = LocalContext.current
     val jobs by vm.jobs.collectAsStateWithLifecycle()
@@ -110,6 +111,16 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         }
         val cells = SummaryEngine.buildCells(range.days(), byDay, rota, settings.workStartEpochDay)
 
+        if (records.isEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            EmptyStateCard(
+                title = "No shifts logged yet",
+                body = "Confirm scheduled days from Home, or tap a day below to add a shift. Your history and payslip totals build up here.",
+                actionLabel = "Add a shift for today",
+                onAction = { onEdit(today) }
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         // Day view first (calendar for a month, a 7-day list for a week)…
         if (monthly) {
             Spacer(Modifier.height(4.dp))
@@ -138,6 +149,7 @@ fun HistoryScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
                             cell, cell.epochDay == today, SummaryEngine.rateFor(cell.record, settings),
                             { onEdit(cell.epochDay) },
                             onConfirm = {
+                                haptics.confirm()
                                 vm.upsert(DayRecord(currentJobId, cell.epochDay, RecordType.WORKED.name, cell.expectedHours, confirmed = true))
                             }
                         )

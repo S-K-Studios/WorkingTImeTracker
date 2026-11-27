@@ -272,7 +272,8 @@ private fun StartDateSection(settings: PaySettings, onSave: (PaySettings) -> Uni
 private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Weekly schedule", expanded, subtitle = SettingsOutlines.schedule(job)) { expanded = !expanded }
-    if (!expanded || job == null) return
+    if (job == null) return
+    AnimatedSection(expanded) {
     val context = LocalContext.current
 
     var patternLength by remember(job.id) { mutableStateOf(job.rotationWeeks.coerceIn(1, 4)) }
@@ -337,6 +338,7 @@ private fun ScheduleSection(job: Job?, onSaveRota: (List<WeeklySchedule>, Long) 
             }
         )
     }
+    }
 }
 
 @Composable
@@ -344,7 +346,7 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
     val ios = LocalIos.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Pay", expanded, subtitle = SettingsOutlines.pay(settings)) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
     var rate by remember { mutableStateOf(Format.plain(settings.hourlyRate)) }
     var code by remember { mutableStateOf(settings.taxCode) }
     var ot by remember { mutableStateOf(Format.plain(settings.overtimeMultiplier)) }
@@ -474,13 +476,14 @@ private fun PaySection(settings: PaySettings, onSave: (PaySettings) -> Unit, con
     InsetGroup(rows = listOf {
         SwitchRow("Postgraduate Loan", postgrad, subtitle = SettingsOutlines.POSTGRAD) { postgrad = it; save() }
     })
+    }
 }
 
 @Composable
 private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Annual leave", expanded, subtitle = SettingsOutlines.leave(settings)) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
     var days by remember { mutableStateOf(Format.plain(settings.leaveEntitlementDays)) }
     var month by remember { mutableStateOf(settings.leaveYearStartMonth.toString()) }
     var day by remember { mutableStateOf(settings.leaveYearStartDay.toString()) }
@@ -497,6 +500,7 @@ private fun LeaveSettingsSection(settings: PaySettings, onSave: (PaySettings) ->
             { InlineFieldRow("Leave year start day", day, KeyboardType.Number) { day = it.filter { c -> c.isDigit() }; save() } }
         )
     )
+    }
 }
 
 @Composable
@@ -504,7 +508,7 @@ private fun RemindersSection(vm: AppViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rem by vm.reminders.collectAsStateWithLifecycle()
     CollapsibleHeader("Reminders", expanded, subtitle = SettingsOutlines.reminders(rem)) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
     InsetGroup(
         footer = "On-device reminders only — no internet, no tracking.",
         rows = listOf(
@@ -530,6 +534,7 @@ private fun RemindersSection(vm: AppViewModel) {
     Spacer(Modifier.height(10.dp))
     ContentPadding { PlainButton("Send a test notification", onClick = { vm.sendTestNotification() }) }
     SectionFooter(SettingsOutlines.TEST_NOTIFICATION)
+    }
 }
 
 @Composable
@@ -537,7 +542,7 @@ private fun SecuritySection(vm: AppViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val appLockEnabled by vm.appLockEnabled.collectAsStateWithLifecycle()
     CollapsibleHeader("Security", expanded, subtitle = SettingsOutlines.security(appLockEnabled)) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
     InsetGroup(
         footer = "Require your device's Face/fingerprint unlock (or PIN) to open the app. " +
             "If your device has no screen lock set up, this has no effect.",
@@ -545,6 +550,7 @@ private fun SecuritySection(vm: AppViewModel) {
             SwitchRow("Require unlock to open app", appLockEnabled, subtitle = SettingsOutlines.APP_LOCK) { vm.setAppLockEnabled(it) }
         }
     )
+    }
 }
 
 @Composable
@@ -552,9 +558,9 @@ private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -
     val ios = LocalIos.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Tax year rates", expanded, subtitle = SettingsOutlines.taxRates(configSet)) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
     val configs = configSet.configs
-    if (configs.isEmpty()) return
+    if (configs.isEmpty()) return@AnimatedSection
 
     SectionFooter("Thresholds are frozen by HMRC through 2030/31, so those years share the same figures. " +
         "SSP for future years is provisional (carried forward). Future years are locked to prevent accidental edits.")
@@ -683,13 +689,14 @@ private fun RateTablesSection(configSet: TaxConfigSet, onSave: (TaxYearConfig) -
             onReset()
         })
     }
+    }
 }
 
 @Composable
 private fun BackupSection(vm: AppViewModel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     CollapsibleHeader("Backup & restore", expanded, subtitle = SettingsOutlines.BACKUP) { expanded = !expanded }
-    if (!expanded) return
+    AnimatedSection(expanded) {
     val ios = LocalIos.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -794,6 +801,7 @@ private fun BackupSection(vm: AppViewModel) {
             },
             dismissButton = { TextButton(onClick = { confirmContent = null }) { Text("Cancel") } }
         )
+    }
     }
 }
 

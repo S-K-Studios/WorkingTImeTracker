@@ -1,6 +1,11 @@
 package com.worktracker.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.animation.animateContentSize
+import com.worktracker.ui.theme.CardShape
+import com.worktracker.ui.theme.MinTouch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +55,7 @@ fun IosScreen(title: String, content: @Composable androidx.compose.foundation.la
         Modifier
             .fillMaxSize()
             .background(ios.groupedBackground)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(bottom = 28.dp)
     ) {
@@ -76,9 +84,13 @@ fun SectionHeader(text: String) {
 @Composable
 fun CollapsibleHeader(title: String, expanded: Boolean, subtitle: String? = null, onToggle: () -> Unit) {
     val ios = LocalIos.current
+    val haptics = rememberHaptics()
+    val chevron by androidx.compose.animation.core.animateFloatAsState(
+        if (expanded) 90f else 0f, androidx.compose.animation.core.tween(180), label = "chevron"
+    )
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onToggle)
-            .padding(start = 32.dp, end = 18.dp, top = 18.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable { haptics.tick(); onToggle() }
+            .padding(start = 32.dp, end = 18.dp, top = 12.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -87,10 +99,25 @@ fun CollapsibleHeader(title: String, expanded: Boolean, subtitle: String? = null
             modifier = Modifier.padding(top = 2.dp))
         }
         Icon(
-            if (expanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = if (expanded) "Collapse" else "Expand",
-            tint = ios.tertiaryLabel
+            tint = ios.tertiaryLabel,
+            modifier = Modifier.rotate(chevron)
         )
+    }
+}
+
+/** Smoothly expands / collapses a section's body (use under a [CollapsibleHeader]). */
+@Composable
+fun AnimatedSection(expanded: Boolean, content: @Composable () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = expanded,
+        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220)) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(180)) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
+    ) {
+        Column { content() }
     }
 }
 
@@ -119,7 +146,9 @@ fun InsetGroup(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CardShape)
+            .border(0.5.dp, ios.separator, CardShape)
+            .animateContentSize()
             .background(ios.card)
     ) {
         rows.forEachIndexed { i, row ->
@@ -143,7 +172,7 @@ fun InsetGroup(
 fun ValueRow(label: String, value: String, valueColor: Color? = null, bold: Boolean = false) {
     val ios = LocalIos.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().heightIn(min = MinTouch).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ios.label,
@@ -169,10 +198,11 @@ fun NavRow(
     onClick: (() -> Unit)? = null
 ) {
     val ios = LocalIos.current
+    val haptics = rememberHaptics()
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable { if (titleColor == ios.red) haptics.warn() else haptics.tick(); onClick() } else Modifier)
             .heightIn(min = 48.dp)
             .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -206,6 +236,7 @@ fun SelectionRow(title: String, selected: Boolean, subtitle: String? = null, onC
 @Composable
 fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
     val ios = LocalIos.current
+    val haptics = rememberHaptics()
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -215,7 +246,7 @@ fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChang
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
         }
         Switch(
-            checked = checked, onCheckedChange = onChange,
+            checked = checked, onCheckedChange = { haptics.tick(); onChange(it) },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = ios.onAccent,
                 checkedTrackColor = ios.green,
@@ -232,8 +263,9 @@ fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChang
 @Composable
 fun SegmentedControl(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val ios = LocalIos.current
+    val haptics = rememberHaptics()
     Row(
-        modifier.clip(RoundedCornerShape(9.dp)).background(ios.field).padding(2.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).background(ios.field).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         options.forEachIndexed { i, opt ->
@@ -241,10 +273,10 @@ fun SegmentedControl(options: List<String>, selected: Int, modifier: Modifier = 
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(if (sel) ios.card else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(vertical = 7.dp),
+                    .clickable { if (!sel) haptics.tick(); onSelect(i) }
+                    .heightIn(min = MinTouch),
                 contentAlignment = Alignment.Center
             ) {
                 Text(opt, style = MaterialTheme.typography.bodyMedium, color = ios.label,
@@ -257,13 +289,14 @@ fun SegmentedControl(options: List<String>, selected: Int, modifier: Modifier = 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val ios = LocalIos.current
+    val haptics = rememberHaptics()
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CardShape)
             .background(if (enabled) ios.blue else ios.field)
-            .clickable(enabled = enabled, onClick = onClick)
-            .defaultMinSize(minHeight = 50.dp)
+            .clickable(enabled = enabled) { haptics.confirm(); onClick() }
+            .defaultMinSize(minHeight = MinTouch)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -275,13 +308,14 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 @Composable
 fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val ios = LocalIos.current
+    val haptics = rememberHaptics()
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CardShape)
             .background(if (enabled) ios.red else ios.field)
-            .clickable(enabled = enabled, onClick = onClick)
-            .defaultMinSize(minHeight = 50.dp)
+            .clickable(enabled = enabled) { haptics.warn(); onClick() }
+            .defaultMinSize(minHeight = MinTouch)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -293,13 +327,14 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 @Composable
 fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, destructive: Boolean = false) {
     val ios = LocalIos.current
+    val haptics = rememberHaptics()
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CardShape)
             .background(ios.card)
-            .clickable(onClick = onClick)
-            .defaultMinSize(minHeight = 50.dp)
+            .clickable { if (destructive) haptics.warn() else haptics.tick(); onClick() }
+            .defaultMinSize(minHeight = MinTouch)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {

@@ -30,13 +30,13 @@ internal val LightIos = IosPalette(
     red = Color(0xFFC62828),
     orange = Color(0xFFA85A00),
     purple = Color(0xFF5B4BB5),
-    groupedBackground = Color(0xFFF1F5F7),
+    groupedBackground = Color(0xFFF3F6F8),
     card = Color(0xFFFFFFFF),
-    field = Color(0xFFE4EBEF),
+    field = Color(0xFFE8EEF1),
     label = Color(0xFF0F1B24),
     secondaryLabel = Color(0xFF4A5B67),
     tertiaryLabel = Color(0xFF5F6E79),
-    separator = Color(0xFFD3DCE1),
+    separator = Color(0xFFDCE3E8),
     onAccent = Color(0xFFFFFFFF)
 )
 
@@ -46,12 +46,12 @@ internal val DarkIos = IosPalette(
     red = Color(0xFFFF8A80),
     orange = Color(0xFFFFB74D),
     purple = Color(0xFFB3A8FF),
-    groupedBackground = Color(0xFF0C1317),
-    card = Color(0xFF16222A),
-    field = Color(0xFF22313A),
+    groupedBackground = Color(0xFF0B1216),
+    card = Color(0xFF15212A),
+    field = Color(0xFF202F38),
     label = Color(0xFFEAF1F4),
     secondaryLabel = Color(0xFFA9B8C1),
     tertiaryLabel = Color(0xFF8394A0),
-    separator = Color(0xFF2B3B45),
+    separator = Color(0xFF273640),
     onAccent = Color(0xFF06231B)
 )

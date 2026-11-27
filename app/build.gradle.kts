@@ -14,7 +14,7 @@ val keystoreProps = Properties().apply {
 }
 
 // Single source of truth for the version; the APK is named WorkTimeTracker-<version>-release.apk.
-val appVersionName = "1.7.0.0.0"
+val appVersionName = "1.8.0.0.0"
 base { archivesName.set("WorkTimeTracker-$appVersionName") }
 
 android {
@@ -26,7 +26,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // versionName = MAJOR.MINOR.PATCH.BUILD.ISSUE (ISSUE 0 = planned release); see CHANGELOG.md.
-        versionCode = 9
+        versionCode = 10
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

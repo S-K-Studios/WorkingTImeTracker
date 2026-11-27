@@ -166,7 +166,9 @@ private fun AppRoot() {
     val scope = rememberCoroutineScope()
     val showUndo: (String, () -> Unit) -> Unit = { message, onUndo ->
         scope.launch {
-            val result = snackbarHostState.showSnackbar(message, actionLabel = "Undo")
+            // An action snackbar defaults to Indefinite, which would sit over the content on every tab; keep it brief.
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(message, actionLabel = "Undo", duration = androidx.compose.material3.SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) onUndo()
         }
     }
@@ -229,10 +231,27 @@ private fun AppRoot() {
             NavHost(
                 navController = nav,
                 startDestination = Dest.Home.route,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                // Snappy, calm transitions: a short fade with a slight rise; back/pop mirrors it.
+                enterTransition = {
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
+                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { it / 24 }
+                },
+                exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) },
+                popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) },
+                popExitTransition = {
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
+                        androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { it / 24 }
+                }
             ) {
                 composable(Dest.Home.route) {
-                    HomeScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })
+                    HomeScreen(vm, onEdit = { day -> nav.navigate("edit/$day") }, onOpenPaySettings = {
+                        nav.navigate(Dest.Settings.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    })
                 }
                 composable(Dest.History.route) {
                     HistoryScreen(vm, onEdit = { day -> nav.navigate("edit/$day") })

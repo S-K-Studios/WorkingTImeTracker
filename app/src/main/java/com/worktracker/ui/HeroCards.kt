@@ -2,6 +2,9 @@ package com.worktracker.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.animation.animateContentSize
+import com.worktracker.ui.theme.CardShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,7 +104,7 @@ fun TodayHeroCard(
 
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(24.dp)).background(ios.card).padding(18.dp)
+            .clip(CardShape).background(ios.card).border(0.5.dp, ios.separator, CardShape).animateContentSize().padding(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppLogoMark(size = 28.dp)
@@ -126,7 +129,7 @@ fun TodayHeroCard(
         Spacer(Modifier.height(14.dp))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(CardShape)
                 .background(if (canConfirm) ios.blue else ios.field)
                 .clickable(onClick = if (canConfirm) onPrimary else onEdit),
             horizontalArrangement = Arrangement.Center,
@@ -154,7 +157,7 @@ fun PeriodSummaryCard(header: String, s: PeriodSummary) {
     SectionHeader(header)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(20.dp)).background(ios.card).padding(18.dp)
+            .clip(CardShape).background(ios.card).border(0.5.dp, ios.separator, CardShape).animateContentSize().padding(18.dp)
     ) {
         Text("Take-home", style = MaterialTheme.typography.bodySmall, color = ios.secondaryLabel)
         Text(Format.money(s.takeHome), style = FigureStyle, color = ios.label)

@@ -17,11 +17,14 @@ import com.worktracker.data.RecordType
 import com.worktracker.domain.DayStatus
 import com.worktracker.domain.LeaveEngine
 import com.worktracker.domain.SummaryEngine
+import com.worktracker.domain.payslipConfig
 import com.worktracker.util.Dates
 import com.worktracker.util.Format
 
 @Composable
-fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
+fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit, onOpenPaySettings: () -> Unit = {}) {
+    val showUndo = com.worktracker.LocalSnackbar.current
+    val haptics = rememberHaptics()
     val jobs by vm.jobs.collectAsStateWithLifecycle()
     val currentJobId by vm.currentJobId.collectAsStateWithLifecycle()
     val allRecords by vm.allRecords.collectAsStateWithLifecycle()
@@ -39,13 +42,20 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         // Always show which job is active (the switcher chips only appear with 2+ jobs).
         val activeJob = jobs.firstOrNull { it.id == currentJobId }
         if (jobs.size <= 1 && activeJob != null) {
-            androidx.compose.material3.Text(
-                activeJob.displayName,
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                color = com.worktracker.ui.theme.LocalIos.current.secondaryLabel,
-                modifier = Modifier.padding(horizontal = 20.dp)
-            )
-            Spacer(Modifier.height(6.dp))
+            androidx.compose.foundation.layout.Row(
+                Modifier.padding(horizontal = 20.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.Text(
+                    activeJob.displayName,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    color = com.worktracker.ui.theme.LocalIos.current.secondaryLabel,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                OfflineBadge()
+            }
+            Spacer(Modifier.height(8.dp))
         }
         if (jobs.size > 1) {
             JobSwitcher(jobs, currentJobId, combined, onJob = { vm.setCurrentJob(it); combined = false }, onAll = { combined = true })
@@ -72,6 +82,15 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
         val leave = remember(records, settings, today) { LeaveEngine.summarise(records, settings, today) }
         val pendingDays = cells.filter { it.status == DayStatus.WORKED_PENDING && it.expectedHours > 0.0 }
 
+        // Where today sits in the payslip cycle (cut-off countdown, cut-off date, payday).
+        val countdown = remember(today, settings) {
+            try { com.worktracker.domain.PayslipCountdown.of(today, settings.payslipConfig()) } catch (_: Throwable) { null }
+        }
+        if (countdown != null) {
+            PayslipCutOffPill(countdown, onClick = onOpenPaySettings)
+            Spacer(Modifier.height(10.dp))
+        }
+
         val todayCell = cells.firstOrNull { it.epochDay == today }
         if (todayCell != null) {
             TodayHeroCard(
@@ -79,9 +98,23 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
                 rate = SummaryEngine.rateFor(todayCell.record, settings),
                 netRatio = if (summary.gross > 0.0) summary.takeHome / summary.gross else null,
                 onPrimary = {
+                    haptics.confirm()
                     vm.upsert(DayRecord(currentJobId, today, RecordType.WORKED.name, todayCell.expectedHours, confirmed = true))
+                    showUndo("Confirmed ${Format.hours(todayCell.expectedHours)} for today") { vm.clearDay(today) }
                 },
                 onEdit = { onEdit(today) }
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+        if (records.isEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            EmptyStateCard(
+                title = "No shifts logged yet",
+                body = if (todayCell?.status == DayStatus.WORKED_PENDING)
+                    "Your schedule is pre-filled. Confirm today above and your payslip estimate starts building."
+                else "Nothing is scheduled today. Add a shift and your payslip estimate starts building.",
+                actionLabel = if (todayCell?.status == DayStatus.WORKED_PENDING) null else "Add a shift",
+                onAction = if (todayCell?.status == DayStatus.WORKED_PENDING) null else ({ onEdit(today) })
             )
             Spacer(Modifier.height(6.dp))
         }
@@ -114,6 +147,7 @@ fun HomeScreen(vm: AppViewModel, onEdit: (Long) -> Unit) {
                         rate = SummaryEngine.rateFor(cell.record, settings),
                         onClick = { onEdit(cell.epochDay) },
                         onConfirm = {
+                            haptics.confirm()
                             vm.upsert(DayRecord(currentJobId, cell.epochDay, RecordType.WORKED.name, cell.expectedHours, confirmed = true))
                         }
                     )
