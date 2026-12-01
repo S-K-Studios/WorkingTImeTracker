@@ -63,6 +63,7 @@ object BackupManager {
                     put("jobId", r.jobId); put("epochDay", r.epochDay); put("type", r.type)
                     put("hours", r.hours); put("confirmed", r.confirmed); put("note", r.note)
                     put("breakMinutes", r.breakMinutes)
+                    put("startMinute", r.startMinute); put("finishMinute", r.finishMinute)
                     put("nightShift", r.nightShift); put("extraPay", r.extraPay)
                     put("extraLabel", r.extraLabel); put("customAllowances", r.customAllowances)
                     if (r.rateOverride != null) put("rateOverride", r.rateOverride)
@@ -164,7 +165,9 @@ object BackupManager {
                     nightShift = o.optBoolean("nightShift", false),
                     extraPay = o.optDouble("extraPay", 0.0).let { if (it.isNaN() || it < 0) 0.0 else it.coerceAtMost(100000.0) },
                     extraLabel = o.optString("extraLabel", ""),
-                    customAllowances = o.optString("customAllowances", "")
+                    customAllowances = o.optString("customAllowances", ""),
+                    startMinute = o.optInt("startMinute", -1).takeIf { it in 0..1439 } ?: -1,
+                    finishMinute = o.optInt("finishMinute", -1).takeIf { it in 0..1439 } ?: -1
                 ))
             }
         }

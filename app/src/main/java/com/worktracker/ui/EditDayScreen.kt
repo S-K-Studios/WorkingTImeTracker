@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -15,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.worktracker.data.DayRecord
 import com.worktracker.data.RecordType
 import com.worktracker.domain.DayInputRules
+import com.worktracker.domain.ShiftTimes
 import com.worktracker.util.Dates
 import com.worktracker.util.Format
 
@@ -53,6 +55,13 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
     var extraText by remember { mutableStateOf("") }
     var extraLabel by remember { mutableStateOf("") }
     var appliedCustom by remember { mutableStateOf(listOf<String>()) }
+    var startMinute by remember { mutableStateOf(ShiftTimes.UNSET) }
+    var finishMinute by remember { mutableStateOf(ShiftTimes.UNSET) }
+    var timesExpanded by rememberSaveable { mutableStateOf(false) }
+    // Start + finish drive the hours field (overnight shifts cross midnight); editing hours by hand is still allowed.
+    fun syncHours() {
+        ShiftTimes.grossHours(startMinute, finishMinute)?.let { hoursText = Format.plain(it) }
+    }
 
     LaunchedEffect(epochDay) {
         val existing = vm.getDay(epochDay)
@@ -68,6 +77,9 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
             extraText = if (existing.extraPay > 0.0) Format.plain(existing.extraPay) else ""
             extraLabel = existing.extraLabel
             appliedCustom = com.worktracker.pay.AllowanceConfig.decodeNames(existing.customAllowances)
+            startMinute = existing.startMinute.takeIf { ShiftTimes.isValid(it) } ?: ShiftTimes.UNSET
+            finishMinute = existing.finishMinute.takeIf { ShiftTimes.isValid(it) } ?: ShiftTimes.UNSET
+            timesExpanded = ShiftTimes.expandedByDefault(existing)
         } else {
             hoursText = Format.plain(if (expected > 0.0) expected else 0.0)
         }
@@ -94,16 +106,16 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
                 add {
                     FieldRow(
                         if (type == RecordType.WORKED) "Hours worked" else "Paid hours",
-                        hoursText, { hoursText = it.filter { c -> c.isDigit() || c == '.' } },
+                        hoursText, {
+                            hoursText = it.filter { c -> c.isDigit() || c == '.' }
+                            // Hand-edited hours: recorded clock times no longer describe the shift.
+                            if (startMinute != ShiftTimes.UNSET || finishMinute != ShiftTimes.UNSET) { startMinute = ShiftTimes.UNSET; finishMinute = ShiftTimes.UNSET }
+                        },
                         KeyboardType.Decimal
                     )
                 }
             }
             if (type == RecordType.WORKED) {
-                add {
-                    FieldRow("Unpaid break (minutes)", breakText,
-                        { breakText = it.filter { c -> c.isDigit() } }, KeyboardType.Number)
-                }
                 add {
                     FieldRow("Hourly rate override (optional)", rateText,
                         { rateText = it.filter { c -> c.isDigit() || c == '.' } }, KeyboardType.Decimal)
@@ -112,6 +124,19 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
             add { FieldRow("Note (optional)", note, { note = it }) }
         }
         InsetGroup(rows = fieldRows)
+
+        if (type == RecordType.WORKED) {
+            val hoursNow = DayInputRules.parseHours(hoursText)
+            ShiftTimesSection(
+                expanded = timesExpanded, onToggle = { timesExpanded = !timesExpanded },
+                startMinute = startMinute, finishMinute = finishMinute,
+                onStart = { startMinute = it; syncHours() },
+                onFinish = { finishMinute = it; syncHours() },
+                onClearTimes = { startMinute = ShiftTimes.UNSET; finishMinute = ShiftTimes.UNSET },
+                breakText = breakText, onBreakText = { breakText = it },
+                netHours = hoursNow?.let { ShiftTimes.netFromHours(it, DayInputRules.parseBreakMinutes(breakText, it)) }
+            )
+        }
 
         // Optional allowances for this shift: night flag, ticked custom allowances, ad-hoc extra £.
         if (type == RecordType.WORKED) {
@@ -160,7 +185,9 @@ fun EditDayScreen(vm: AppViewModel, epochDay: Long, onDone: () -> Unit) {
                         extraPay = if (type == RecordType.WORKED) (extraText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100000.0) else 0.0,
                         extraLabel = if (type == RecordType.WORKED) extraLabel.trim() else "",
                         customAllowances = if (type == RecordType.WORKED)
-                            com.worktracker.pay.AllowanceConfig.encodeNames(appliedCustom) else ""
+                            com.worktracker.pay.AllowanceConfig.encodeNames(appliedCustom) else "",
+                        startMinute = if (type == RecordType.WORKED && ShiftTimes.isValid(startMinute) && ShiftTimes.isValid(finishMinute)) startMinute else ShiftTimes.UNSET,
+                        finishMinute = if (type == RecordType.WORKED && ShiftTimes.isValid(startMinute) && ShiftTimes.isValid(finishMinute)) finishMinute else ShiftTimes.UNSET
                     )
                 )
                 onDone()

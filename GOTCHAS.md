@@ -21,3 +21,7 @@ One or two lines per resolved bug: root cause + fix.
 
 - `rtk ./gradlew ... | tail` buffers all output until Gradle exits, so a slow lint looks hung; run `./gradlew ... --console=plain > log` in the background instead. A stopped shell does not stop its Gradle daemon, and the next run waits on it.
 - Delete All Data must clear: DB (2 tables), prefs ("settings"), all WorkManager work, notifications, cacheDir + externalCacheDir, filesDir/diagnostics, filesDir/datastore; settings (onboarding flag) last. Any new storage location must be added to `Repository.wiper` and `DataWipeTest`.
+
+- `MainActivity` is a `FragmentActivity`: use `ActivityCompat.requestPermissions` with a code <= 0xFFFF. `rememberLauncherForActivityResult(RequestPermission)` always throws "lower 16 bits for requestCode" there (it was caught and logged on every fresh start before 1.9.2).
+- Shift times are minutes after midnight (-1 = none); a finish <= start means overnight (+1 day), equal times = 24 h. Anything that changes `hours` (e.g. QuickLog overtime) must clear the clock times.
+- Emulator taps right after `am start` hit the splash screen; wait ~15 s after a fresh install. Release builds are not debuggable, so `run-as` cannot inspect app files.

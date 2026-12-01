@@ -71,6 +71,8 @@ class Repository private constructor(
         db.withTransaction {
             dao.clear()
             jobDao.clear()
+            // Reset AUTOINCREMENT counters so a fresh start begins at job id 1 (table only exists once used).
+            runCatching { db.openHelper.writableDatabase.execSQL("DELETE FROM sqlite_sequence") }
         }
     }
 

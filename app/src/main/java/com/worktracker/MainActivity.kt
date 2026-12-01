@@ -131,9 +131,6 @@ private fun AppRoot() {
 
     // Ask for notification permission (Android 13+) and make sure reminders are scheduled.
     val context = LocalContext.current
-    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         // Guarded: a failing permission request or WorkManager call must never crash a cold launch.
         com.worktracker.util.PermissionRequests.requestIfNeeded(
@@ -143,7 +140,16 @@ private fun AppRoot() {
                     context, android.Manifest.permission.POST_NOTIFICATIONS
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED
             },
-            launch = { permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+            // MainActivity is a FragmentActivity, whose permission request codes must fit in 16 bits; the
+            // Activity Result launcher always generates larger ones (it threw and logged on every fresh start).
+            launch = {
+                activity?.let {
+                    androidx.core.app.ActivityCompat.requestPermissions(
+                        it, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                        com.worktracker.util.PermissionRequests.NOTIFICATION_REQUEST_CODE
+                    )
+                }
+            },
             fallback = {
                 activity?.let {
                     androidx.core.app.ActivityCompat.requestPermissions(

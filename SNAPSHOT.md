@@ -1,11 +1,11 @@
 # Work Time Tracker — SNAPSHOT
 
-**Project:** Work Time Tracker · **Version:** 1.9.1.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
+**Project:** Work Time Tracker · **Version:** 1.9.2.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
 
 ## Current state
 - Stack / entry points: native Android — Kotlin, Jetpack Compose, Room (schema v11), Glance widget, WorkManager. Entry: `WorkTrackerApp` (crash logger) → `MainActivity` → `AppRoot` (setup if not onboarded, else tabs).
 - Layout: `data/` (Room, SettingsStore, BackupManager, `DataWiper`), `domain/` (SummaryEngine, `PayCycle` pay-period engine, AllowanceEngine, Rota), `pay/` (tax engine, Allowances), `diag/` (CrashLogger), `ui/` (screens; `OnboardingScreen`, `PayslipFields`, `PayExtrasUi`, `SettingsOutlines`, `DiagnosticsUi`), `util/PermissionRequests`.
-- Package `com.worktracker`; offline only (no INTERNET permission); APK `release/WorkTimeTracker-1.9.1.0.0.apk`.
+- Package `com.worktracker`; offline only (no INTERNET permission); APK `release/WorkTimeTracker-1.9.2.0.0.apk`.
 - Jobs: each has its own title + company (`name` = combined label), rate, rota, allowances, pay cycle and records.
 - Pay cycles: weekly / bi-weekly / 4-weekly / monthly; cut-off = fixed weekday/date or N days before payday (quick 7 / 14 / 0 / custom).
 - UI system (1.8): `ui/theme/Type.kt` (CardShape 16dp, MinTouch 48dp, tnum), `ui/Haptics.kt`, `ui/IosKit.kt` (`AnimatedSection`, haptic buttons), `ui/HomeExtras.kt` (cut-off pill, offline badge, empty state), `domain/PayslipCountdown.kt`.

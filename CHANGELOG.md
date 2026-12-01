@@ -3,6 +3,21 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
+## 1.9.2.0.0 — 2026-12-01 — Start, finish & breaks on Add/Edit shift (versionCode 13)
+
+### Added
+- Edit Day: collapsible "Start, finish & breaks" section (collapsed unless the shift already has times or a break; animated, rotating chevron). Start / Finish time pickers (24 h; finish at or before start is overnight, +1 day), break chips 0/15/30/45/60m + custom minutes, live Net worked hours (tabular numerals). Finish/start drive the Hours field; hand-editing hours clears the recorded times.
+- `DayRecord.startMinute` / `finishMinute` (-1 = not recorded); Room v13 with additive `MIGRATION_12_13`; included in backup/restore (older backups restore as "not recorded").
+- Settings > Diagnostics sits in its own outlined section box.
+
+### Fixed
+- Delete All Data also resets the AUTOINCREMENT counters (`sqlite_sequence`), so job ids restart at 1.
+- Every fresh start logged a caught `IllegalArgumentException: Can only use lower 16 bits for requestCode` (launch/permission): the Activity Result launcher always generates >16-bit codes on a FragmentActivity. The notification-permission request now uses `ActivityCompat.requestPermissions` with a valid code directly; a fresh install shows 0 log entries.
+- Quick-log overtime chips clear recorded clock times (the hours no longer match them).
+
+### Tests
+- `ShiftTimesTest`: standard and overnight spans, break deduction, section default state, existing fields intact, backup round trip + legacy backup, quick-log interaction.
+
 ## 1.9.1.0.0 — 2026-11-27 — Complete Delete All Data, outlined sections (versionCode 12)
 
 ### Fixed

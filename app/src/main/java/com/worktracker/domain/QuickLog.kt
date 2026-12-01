@@ -35,7 +35,7 @@ object QuickLog {
         val base = existing?.hours ?: cell.expectedHours
         val hours = (base + extra).coerceAtMost(MAX_DAY_HOURS)
         return (existing ?: DayRecord(jobId, cell.epochDay, RecordType.WORKED.name, hours, confirmed = true))
-            .copy(type = RecordType.WORKED.name, hours = hours, confirmed = true)
+            .copy(type = RecordType.WORKED.name, hours = hours, confirmed = true, startMinute = -1, finishMinute = -1) // hours changed: clock times no longer describe it
     }
 
     /** Hours the day will show after the change, used for the confirmation message. */

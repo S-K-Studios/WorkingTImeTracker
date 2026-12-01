@@ -30,8 +30,15 @@ data class DayRecord(
     val extraPay: Double = 0.0,
     val extraLabel: String = "",
     /** Names of the job's custom allowances ticked on this shift (see AllowanceConfig.encodeNames). */
-    val customAllowances: String = ""
+    val customAllowances: String = "",
+    /** Shift start, minutes after midnight (0..1439); -1 = not recorded. */
+    val startMinute: Int = -1,
+    /** Shift finish, minutes after midnight (0..1439); -1 = not recorded. Earlier than start = overnight. */
+    val finishMinute: Int = -1
 ) {
+    /** True when both a start and a finish time were recorded. */
+    val hasTimes: Boolean get() = startMinute in 0..1439 && finishMinute in 0..1439
+
     /** Paid hours after deducting the unpaid break (never below zero). */
     val paidHours: Double get() = (hours - breakMinutes / 60.0).coerceAtLeast(0.0)
 

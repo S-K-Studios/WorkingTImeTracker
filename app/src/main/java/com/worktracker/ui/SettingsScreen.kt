@@ -67,7 +67,7 @@ fun SettingsScreen(vm: AppViewModel, onDeleteAllData: () -> Unit) {
         SectionBox { SecuritySection(vm) }
         SectionBox { RateTablesSection(configSet, vm::updateTaxConfig, vm::resetTaxConfig) }
         SectionBox { BackupSection(vm) }
-        DiagnosticsSection()
+        SectionBox { DiagnosticsSection() }
         Spacer(Modifier.height(20.dp))
         ContentPadding { PlainButton("Delete all data", onClick = onDeleteAllData, destructive = true) }
         SectionFooter(SettingsOutlines.DELETE_ALL)
