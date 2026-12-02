@@ -3,6 +3,21 @@
 Versioning: `MAJOR.MINOR.PATCH.BUILD.ISSUE` (e.g. `1.5.0.0.0`). `ISSUE` is `0` for a planned release and is
 incremented for hot-fix re-issues of the same build. `versionCode` increases with every Play upload.
 
+## 1.9.3.0.0 — 2026-12-02 — Privacy and import hardening from the full audit (versionCode 14)
+
+### Fixed
+- Android Auto Backup would have uploaded the pay database and settings to the user's Google account, contradicting "your data stays on this device". Cloud backup is now excluded for every domain (`data_extraction_rules.xml` cloud-backup; `backup_rules.xml` for Android 11 and older). Direct device-to-device transfer stays on (local).
+- The home-screen widget showed take-home pay while App lock was on (it bypasses the lock screen) and ignored the take-home toggle. With App lock on it now shows "Locked" and no money; with take-home off it shows gross pay. Toggling App lock refreshes the widget.
+- Backup restore trusted every number: NaN / "Infinity" / negative / absurd hourly rate, pension %, multipliers, NI rate, rate override and extra pay now fall back to defaults; anchor dates are clamped to 1970–~2243 (an out-of-range epoch day made `LocalDate.ofEpochDay` throw while drawing screens); leave-year month/day and rotation weeks are clamped; records with an implausible day or for a job that is not in the file are skipped; jobs without an id get one so their records stay linked.
+
+### Audited and found clean
+- Manifest: no INTERNET / network-state permission; only the launcher activity is exported; widget receiver, FileProvider (cache `exports/` only) not exported. No analytics / network / WebView libraries. No `Log` / `println` calls (the local crash log holds stack traces only). All Room `@Query` statements are parameterized; the only raw SQL is a constant (`DELETE FROM sqlite_sequence`).
+- Pay cycles: weekly, fortnightly, 4-weekly and monthly (incl. 31st in short months, leap years, year boundaries, bank-holiday payday shift) have unit tests.
+- Visual: Guide topic boxes (Light and Dark) and the Dark Finish-time picker confirmed on the emulator.
+
+### Tests
+- `AuditHardeningTest`: import validation, widget privacy rule, and guards that read the real manifest and backup rules (no INTERNET, only the launcher exported, cloud backup excluded for every domain).
+
 ## 1.9.2.0.0 — 2026-12-01 — Start, finish & breaks on Add/Edit shift (versionCode 13)
 
 ### Added

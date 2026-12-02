@@ -1,14 +1,14 @@
 # Work Time Tracker — VERIFY
 
-**Project:** Work Time Tracker · **Version:** 1.9.2.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
+**Project:** Work Time Tracker · **Version:** 1.9.3.0.0 (MAJOR.MINOR.PATCH.BUILD.ISSUE) · **Publisher:** SK Studios (Personal Use Only)
 
 ## Release checklist
-- [x] Version identical in manifest/UI/filenames: `app/build.gradle.kts` (1.9.2.0.0, versionCode 13); `aapt` reports versionName `1.9.2.0.0`, versionCode 13; Settings footer `v1.9.2.0.0 · SK Studios (Personal Use Only)`.
-- [x] Artifact named `WorkTimeTracker-1.9.2.0.0.apk` in `release\` and `_SK_Studios_Releases\Apps\Work Time Tracker\` (byte-identical, `cmp`); superseded 1.5–1.9.0 APKs sit in that folder's `_archive_old_builds\`.
+- [x] Version identical in manifest/UI/filenames: `app/build.gradle.kts` (1.9.3.0.0, versionCode 14); `aapt` reports versionName `1.9.3.0.0`, versionCode 14; Settings footer `v1.9.3.0.0 · SK Studios (Personal Use Only)`.
+- [x] Artifact named `WorkTimeTracker-1.9.3.0.0.apk` in `release\` and `_SK_Studios_Releases\Apps\Work Time Tracker\` (byte-identical, `cmp`); superseded 1.5–1.9.2 APKs sit in that folder's `_archive_old_builds\`.
 - [x] Publisher = SK Studios (Personal Use Only) in UI footer, docs, commit footer.
 - [x] Offline-first, zero telemetry: no INTERNET permission in the APK (`aapt dump badging`).
 - [x] Tests + build: `./gradlew testDebugUnitTest lintDebug exportReleaseApk` → BUILD SUCCESSFUL (tests and lint executed, not cached); APK written 2026-11-27 18:20, 14,038,942 bytes.
-- [x] `aapt`: package `com.worktracker`, versionCode 13, versionName 1.9.2.0.0, label `Work Time Tracker`, minSdk 26.
+- [x] `aapt`: package `com.worktracker`, versionCode 14, versionName 1.9.3.0.0, label `Work Time Tracker`, minSdk 26.
 - [x] `apksigner verify`: Verifies (APK Signature Scheme v2).
 - [x] SHA-256 `708c7156460e6defb78c6f4bb5d4396a17220cc66bb7cf379fb580533f0de0cc`; `RELEASE_MANIFEST.md` and `checksums.sha256` edited directly after the per-app copy was final (collect scripts not run); checksum line verified with `sha256sum -c`.
 
@@ -49,3 +49,11 @@ Needs manual check: Monthly / 4-weekly / custom-days UI paths, adding a second j
 - Emulator (Pixel_6a, `-read-only`, fresh installs): visually confirmed in Light — collapsed section, expanded section, chips + custom field + net hours, start-time dialog, overnight 22:00-06:00 (+1 day) with 30m break (hours 8 -> net 7.50h, gross £91.58 = 7.5h x £12.21), save, reopen with the section auto-expanded; in Dark — the same populated section; Delete all data (typed capitals) -> welcome + notice, cold relaunch still welcome; Settings footer v1.9.2.0.0; fresh install shows 0 diagnostics entries after the permission fix.
 - Not visually confirmed: finish-time dialog in Dark, sections in Light after the wipe, other Guide boxes; the emulator-run build before the permission fix was 18:22 and the shipped APK is 18:37 (permission-fix build, its fresh-install and Settings screens were checked).
 - Emulator closed; night mode set back to no. 1.9.1.0.0 moved to `_archive_old_builds`.
+
+## 1.9.3.0.0 — Full audit of the remaining files
+- `./gradlew testDebugUnitTest lintDebug` and `exportReleaseApk` green; `aapt`: versionName 1.9.3.0.0, versionCode 14, no INTERNET; `apksigner` v2 verifies.
+- Audited (read, grepped, tested): AndroidManifest.xml and backup/extraction/file-path XML, build dependencies, logging calls, Room DAOs (parameterized), BackupManager import, widget code and its pay exposure, pay-cycle / bank-holiday / take-home test coverage. Findings fixed: cloud auto-backup, widget under App lock / take-home off, unvalidated backup numbers and dates (see CHANGELOG 1.9.3.0.0).
+- Emulator (Pixel_6a `-read-only`, fresh install of the 1.9.3.0.0 APK): visually confirmed Guide topic boxes in Light and Dark (borders clear, body text readable, Income Tax expanded) and the Finish-time picker in Dark (title, hour chip, dial, Cancel/Set readable). A shared emulator owned by another session was left untouched; mine started only after it closed.
+- Not visually confirmed: the widget on a home screen (placing a widget by adb is unreliable) — its pay rule is unit-tested; device-to-device transfer still includes data (by design).
+- Emulator closed; night mode back to no. 1.9.2.0.0 moved to `_archive_old_builds`.
+

@@ -13,6 +13,16 @@ import org.json.JSONObject
 object BackupManager {
     const val VERSION = 2
 
+    /** Plausible epoch-day window for a day record (1970 .. ~2243); anything else would break date maths. */
+    val EPOCH_DAY_RANGE = 0L..100_000L
+
+    /** A finite number within [min]..[max]; NaN / infinity / out-of-range values fall back to [default]. */
+    internal fun JSONObject.finite(key: String, default: Double, min: Double, max: Double): Double {
+        if (!has(key)) return default
+        val v = optDouble(key, Double.NaN)
+        return if (v.isNaN() || v.isInfinite() || v < min || v > max) default else v
+    }
+
     data class Snapshot(
         val jobs: List<Job>,
         val records: List<DayRecord>,
@@ -91,30 +101,30 @@ object BackupManager {
                 val o = arr.getJSONObject(i)
                 val d = Job()
                 jobs.add(Job(
-                    id = o.optLong("id", 0L),
+                    id = o.optLong("id", 0L).takeIf { it > 0L } ?: (i + 1).toLong(),
                     name = o.optString("name", d.name),
                     position = o.optInt("position", i),
-                    hourlyRate = o.optDouble("hourlyRate", d.hourlyRate),
+                    hourlyRate = o.finite("hourlyRate", d.hourlyRate, 0.0, 1_000.0),
                     taxCode = o.optString("taxCode", d.taxCode),
                     pensionScheme = o.optString("pensionScheme", d.pensionScheme),
-                    pensionPercent = o.optDouble("pensionPercent", d.pensionPercent),
-                    overtimeMultiplier = o.optDouble("overtimeMultiplier", d.overtimeMultiplier),
-                    workStartEpochDay = o.optLong("workStartEpochDay", d.workStartEpochDay),
-                    leaveEntitlementDays = o.optDouble("leaveEntitlementDays", d.leaveEntitlementDays),
-                    leaveYearStartMonth = o.optInt("leaveYearStartMonth", d.leaveYearStartMonth),
-                    leaveYearStartDay = o.optInt("leaveYearStartDay", d.leaveYearStartDay),
+                    pensionPercent = o.finite("pensionPercent", d.pensionPercent, 0.0, 100.0),
+                    overtimeMultiplier = o.finite("overtimeMultiplier", d.overtimeMultiplier, 0.0, 10.0),
+                    workStartEpochDay = o.optLong("workStartEpochDay", d.workStartEpochDay).coerceIn(EPOCH_DAY_RANGE),
+                    leaveEntitlementDays = o.finite("leaveEntitlementDays", d.leaveEntitlementDays, 0.0, 366.0),
+                    leaveYearStartMonth = o.optInt("leaveYearStartMonth", d.leaveYearStartMonth).coerceIn(1, 12),
+                    leaveYearStartDay = o.optInt("leaveYearStartDay", d.leaveYearStartDay).coerceIn(1, 31),
                     scheduleCsv = o.optString("scheduleCsv", d.scheduleCsv),
-                    rotationWeeks = o.optInt("rotationWeeks", d.rotationWeeks),
+                    rotationWeeks = o.optInt("rotationWeeks", d.rotationWeeks).coerceIn(1, 4),
                     scheduleCsv2 = o.optString("scheduleCsv2", d.scheduleCsv2),
                     scheduleCsv3 = o.optString("scheduleCsv3", d.scheduleCsv3),
                     scheduleCsv4 = o.optString("scheduleCsv4", d.scheduleCsv4),
-                    rotationAnchorEpochDay = o.optLong("rotationAnchorEpochDay", d.rotationAnchorEpochDay),
+                    rotationAnchorEpochDay = o.optLong("rotationAnchorEpochDay", d.rotationAnchorEpochDay).coerceIn(EPOCH_DAY_RANGE),
                     pensionBasis = o.optString("pensionBasis", d.pensionBasis),
                     studentLoanPlan = o.optString("studentLoanPlan", d.studentLoanPlan),
                     hasPostgradLoan = o.optBoolean("hasPostgradLoan", d.hasPostgradLoan),
                     ageBand = o.optString("ageBand", d.ageBand),
-                    weekendMultiplier = o.optDouble("weekendMultiplier", d.weekendMultiplier),
-                    bankHolidayMultiplier = o.optDouble("bankHolidayMultiplier", d.bankHolidayMultiplier),
+                    weekendMultiplier = o.finite("weekendMultiplier", d.weekendMultiplier, 0.0, 10.0),
+                    bankHolidayMultiplier = o.finite("bankHolidayMultiplier", d.bankHolidayMultiplier, 0.0, 10.0),
                     taxBasis = o.optString("taxBasis", d.taxBasis),
                     bankHolidayNation = o.optString("bankHolidayNation", d.bankHolidayNation),
                     payslipFrequency = o.optString("payslipFrequency", d.payslipFrequency),
@@ -122,17 +132,17 @@ object BackupManager {
                     cutOffValue = o.optInt("cutOffValue", d.cutOffValue).coerceIn(0, 31),
                     sundayEnabled = o.optBoolean("sundayEnabled", d.sundayEnabled),
                     sundayMode = o.optString("sundayMode", d.sundayMode),
-                    sundayRate = o.optDouble("sundayRate", d.sundayRate).let { if (it.isNaN() || it < 0) 0.0 else it },
+                    sundayRate = o.finite("sundayRate", d.sundayRate, 0.0, 1_000.0),
                     nightEnabled = o.optBoolean("nightEnabled", d.nightEnabled),
                     nightMode = o.optString("nightMode", d.nightMode),
-                    nightRate = o.optDouble("nightRate", d.nightRate).let { if (it.isNaN() || it < 0) 0.0 else it },
+                    nightRate = o.finite("nightRate", d.nightRate, 0.0, 1_000.0),
                     nightStartHour = o.optInt("nightStartHour", d.nightStartHour).coerceIn(0, 23),
                     nightEndHour = o.optInt("nightEndHour", d.nightEndHour).coerceIn(0, 23),
                     customAllowances = o.optString("customAllowances", d.customAllowances),
                     paydayRule = o.optString("paydayRule", d.paydayRule),
                     cutOffRule = o.optString("cutOffRule", d.cutOffRule),
                     cutOffDaysBefore = o.optInt("cutOffDaysBefore", d.cutOffDaysBefore).coerceIn(0, 60),
-                    cycleAnchorEpochDay = o.optLong("cycleAnchorEpochDay", d.cycleAnchorEpochDay).coerceAtLeast(0L),
+                    cycleAnchorEpochDay = o.optLong("cycleAnchorEpochDay", d.cycleAnchorEpochDay).coerceIn(EPOCH_DAY_RANGE),
                     weekendAdjust = o.optBoolean("weekendAdjust", d.weekendAdjust),
                     jobTitle = o.optString("jobTitle", d.jobTitle),
                     company = o.optString("company", d.company),
@@ -140,7 +150,7 @@ object BackupManager {
                     paydaySkipBankHolidays = o.optBoolean("paydaySkipBankHolidays", d.paydaySkipBankHolidays),
                     showTakeHome = o.optBoolean("showTakeHome", d.showTakeHome),
                     employeeNiEnabled = o.optBoolean("employeeNiEnabled", d.employeeNiEnabled),
-                    employeeNiRate = o.optDouble("employeeNiRate", d.employeeNiRate)
+                    employeeNiRate = o.finite("employeeNiRate", d.employeeNiRate, 0.0, 100.0)
                 ))
             }
         }
@@ -152,18 +162,23 @@ object BackupManager {
                 // An unknown type would make DayRecord.recordType throw on every later launch.
                 val type = o.getString("type")
                 if (RecordType.entries.none { it.name == type }) continue
-                val hours = o.optDouble("hours", 0.0).let { if (it.isNaN()) 0.0 else it.coerceIn(0.0, 24.0) }
+                // A day outside a plausible range (or a record for a job that is not in the file) cannot be shown.
+                val day = o.optLong("epochDay", Long.MIN_VALUE)
+                if (day !in EPOCH_DAY_RANGE) continue
+                val recordJob = o.optLong("jobId", jobs.firstOrNull()?.id ?: 1L)
+                if (jobs.isNotEmpty() && jobs.none { it.id == recordJob }) continue
+                val hours = o.optDouble("hours", 0.0).let { if (it.isNaN() || it.isInfinite()) 0.0 else it.coerceIn(0.0, 24.0) }
                 records.add(DayRecord(
-                    jobId = o.optLong("jobId", jobs.firstOrNull()?.id ?: 1L),
-                    epochDay = o.getLong("epochDay"),
+                    jobId = recordJob,
+                    epochDay = day,
                     type = type,
                     hours = hours,
                     confirmed = o.optBoolean("confirmed", true),
                     note = o.optString("note", ""),
-                    rateOverride = if (o.has("rateOverride")) o.optDouble("rateOverride") else null,
+                    rateOverride = o.finite("rateOverride", -1.0, 0.0, 1_000.0).takeIf { it > 0.0 },
                     breakMinutes = o.optInt("breakMinutes", 0).coerceIn(0, (hours * 60).toInt()),
                     nightShift = o.optBoolean("nightShift", false),
-                    extraPay = o.optDouble("extraPay", 0.0).let { if (it.isNaN() || it < 0) 0.0 else it.coerceAtMost(100000.0) },
+                    extraPay = o.finite("extraPay", 0.0, 0.0, 100_000.0),
                     extraLabel = o.optString("extraLabel", ""),
                     customAllowances = o.optString("customAllowances", ""),
                     startMinute = o.optInt("startMinute", -1).takeIf { it in 0..1439 } ?: -1,

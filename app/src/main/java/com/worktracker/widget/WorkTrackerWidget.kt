@@ -57,7 +57,7 @@ class WorkTrackerWidget : GlanceAppWidget() {
 
     private data class WidgetData(
         val workedHours: Double,
-        val takeHome: Double,
+        val figure: com.worktracker.domain.WidgetPrivacy.Figure?,
         val jobName: String?,
         val canConfirmToday: Boolean,
         val expectedHours: Double
@@ -80,14 +80,18 @@ class WorkTrackerWidget : GlanceAppWidget() {
             val cells = SummaryEngine.buildCells(week.days(), byDay, rota, settings.workStartEpochDay)
             val todayCell = cells.firstOrNull { it.epochDay == today }
             val pending = todayCell?.status == DayStatus.WORKED_PENDING && todayCell.expectedHours > 0.0
-            WidgetData(summary.workedHours, summary.takeHome, job.name, pending, todayCell?.expectedHours ?: 0.0)
-        } else WidgetData(0.0, 0.0, null, false, 0.0)
+            WidgetData(
+                summary.workedHours,
+                com.worktracker.domain.WidgetPrivacy.figure(repo.settings.appLockEnabled.value, settings.showTakeHome, summary.gross, summary.takeHome),
+                job.name, pending, todayCell?.expectedHours ?: 0.0
+            )
+        } else WidgetData(0.0, null, null, false, 0.0)
 
         provideContent {
             WidgetContent(
                 jobName = data.jobName,
                 workedHours = data.workedHours,
-                takeHome = data.takeHome,
+                figure = data.figure,
                 canConfirmToday = data.canConfirmToday,
                 jobId = job?.id ?: 0L,
                 today = today,
@@ -105,7 +109,7 @@ class WorkTrackerWidget : GlanceAppWidget() {
 private fun WidgetContent(
     jobName: String?,
     workedHours: Double,
-    takeHome: Double,
+    figure: com.worktracker.domain.WidgetPrivacy.Figure?,
     canConfirmToday: Boolean,
     jobId: Long,
     today: Long,
@@ -131,8 +135,13 @@ private fun WidgetContent(
                 Text(text = "Worked", style = TextStyle(color = WidgetLabel, fontSize = 12.sp))
             }
             Column {
-                Text(text = Format.money(takeHome), style = FigureStyle)
-                Text(text = "Take-home", style = TextStyle(color = WidgetLabel, fontSize = 12.sp))
+                if (figure != null) {
+                    Text(text = Format.money(figure.amount), style = FigureStyle)
+                    Text(text = figure.label, style = TextStyle(color = WidgetLabel, fontSize = 12.sp))
+                } else {
+                    Text(text = "Locked", style = FigureStyle)
+                    Text(text = "Open app to view pay", style = TextStyle(color = WidgetLabel, fontSize = 12.sp))
+                }
             }
         }
         if (canConfirmToday) {

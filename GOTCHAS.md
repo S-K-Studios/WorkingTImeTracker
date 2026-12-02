@@ -25,3 +25,8 @@ One or two lines per resolved bug: root cause + fix.
 - `MainActivity` is a `FragmentActivity`: use `ActivityCompat.requestPermissions` with a code <= 0xFFFF. `rememberLauncherForActivityResult(RequestPermission)` always throws "lower 16 bits for requestCode" there (it was caught and logged on every fresh start before 1.9.2).
 - Shift times are minutes after midnight (-1 = none); a finish <= start means overnight (+1 day), equal times = 24 h. Anything that changes `hours` (e.g. QuickLog overtime) must clear the clock times.
 - Emulator taps right after `am start` hit the splash screen; wait ~15 s after a fresh install. Release builds are not debuggable, so `run-as` cannot inspect app files.
+
+- Auto Backup: `allowBackup="true"` + include rules uploads app data to the user's Google account. Keep `<cloud-backup>` with excludes only (and no `<include>`); `AuditHardeningTest` reads the XML and fails the build if that changes.
+- Every number read from a backup file must go through `JSONObject.finite(key, default, min, max)`; every date must stay inside `BackupManager.EPOCH_DAY_RANGE` or screens that call `LocalDate.ofEpochDay` can throw.
+- The widget runs outside the app's lock screen; anything pay-related it shows must pass through `WidgetPrivacy.figure`.
+- Another session's emulator (non read-only) blocks starting a second one ("Another emulator instance is running"); check `adb devices` and the focused app before using it.

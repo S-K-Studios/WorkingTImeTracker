@@ -55,7 +55,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val onboarded: StateFlow<Boolean> = repo.settings.onboarded
     val appLockEnabled: StateFlow<Boolean> = repo.settings.appLockEnabled
-    fun setAppLockEnabled(enabled: Boolean) = repo.settings.setAppLockEnabled(enabled)
+    fun setAppLockEnabled(enabled: Boolean) {
+        repo.settings.setAppLockEnabled(enabled)
+        viewModelScope.launch { refreshWidget() } // the widget hides pay figures while the lock is on
+    }
 
     init {
         viewModelScope.launch {
